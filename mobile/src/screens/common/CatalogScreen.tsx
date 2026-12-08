@@ -1,3 +1,6 @@
+/**
+ * Pantalla Ejercicios: catálogo con búsqueda, categorías y dificultad.
+ */
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -8,8 +11,10 @@ import { Header, Screen, HeaderAction } from '../../components/Screen';
 import { Badge, Card, Chip, Empty, ErrorState, Icon, Input, Loading, Row, SectionTitle, T } from '../../components/ui';
 import ExerciseArt from '../../components/ExerciseArt';
 import { catStyle } from '../../theme/colors';
+import { ocultarCategoria } from '../../utils/gimnasio';
 import { font, radius, space } from '../../theme/tokens';
 
+/** Datos (props) que recibe CatalogScreen. */
 export interface CatalogScreenProps {
   navigation?: any;
   route?: any;
@@ -26,6 +31,8 @@ export default function CatalogScreen({ navigation, route }: CatalogScreenProps)
   const [cat, setCat] = useState<any>(null);
   const [nivel, setNivel] = useState<any>(null);
   const [q, setQ] = useState('');
+  // Qué descripciones están expandidas (por id de ejercicio)
+  const [abiertas, setAbiertas] = useState<Record<number, boolean>>({});
   const staff = user.rol !== 'Alumno';
   const cols = width >= 640 ? 3 : 2;
 
@@ -33,6 +40,7 @@ export default function CatalogScreen({ navigation, route }: CatalogScreenProps)
     if (!data) return [];
     return data.ejercicios.filter(
       (e) =>
+        !ocultarCategoria(e.categoria) &&
         (!cat || e.id_categoria === cat) &&
         (!nivel || e.dificultad === nivel) &&
         (!q || e.nombre.toLowerCase().includes(q.toLowerCase()) || e.grupo_muscular.toLowerCase().includes(q.toLowerCase()))
@@ -62,7 +70,7 @@ export default function CatalogScreen({ navigation, route }: CatalogScreenProps)
         <>
           <Input icon="magnify" placeholder="Buscar por nombre o grupo muscular" value={q} onChangeText={setQ} />
           <View style={styles.grid}>
-            {data.categorias.map((k) => {
+            {data.categorias.filter((k) => !ocultarCategoria(k.nombre_categoria)).map((k) => {
               const st = catStyle(k.nombre_categoria);
               const active = cat === k.id_categoria;
               return (
@@ -105,7 +113,14 @@ export default function CatalogScreen({ navigation, route }: CatalogScreenProps)
                   <ExerciseArt url={e.fotografia_url} categoria={e.categoria} size={72} />
                   <View style={{ flex: 1, gap: 3 }}>
                     <T v="h3">{e.nombre}</T>
-                    <T v="small" color={c.textMuted} numberOfLines={2}>{e.descripcion}</T>
+                    {!!e.descripcion && (
+                      <>
+                        <T v="small" color={c.textMuted} numberOfLines={abiertas[e.id_ejercicio] ? undefined : 1}>{e.descripcion}</T>
+                        <Pressable onPress={() => setAbiertas((a) => ({ ...a, [e.id_ejercicio]: !a[e.id_ejercicio] }))} hitSlop={8} accessibilityRole="button">
+                          <T v="small" color={c.primary} style={{ fontFamily: font.bold }}>{abiertas[e.id_ejercicio] ? 'Ocultar descripción' : 'Ver descripción'}</T>
+                        </Pressable>
+                      </>
+                    )}
                     <Row gap={6} style={{ flexWrap: 'wrap' }}>
                       <Badge label={e.grupo_muscular} kind="muted" />
                       <Badge label={e.dificultad} kind={e.dificultad === 'Avanzado' ? 'danger' : e.dificultad === 'Intermedio' ? 'warning' : 'success'} />

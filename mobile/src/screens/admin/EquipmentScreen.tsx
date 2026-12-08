@@ -1,16 +1,56 @@
+/**
+ * Pantalla Stock (Administrador): equipamiento del gimnasio y préstamos a alumnos.
+ */
 import React, { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useFeedback } from '../../context/FeedbackContext';
 import { useApi, useAction } from '../../hooks/useApi';
 import { Header, Screen, HeaderAction } from '../../components/Screen';
-import { Badge, Banner, Button, Card, Chip, Empty, ErrorState, Icon, IconButton, Input, Loading, Row, Segmented, T } from '../../components/ui';
+import { Badge, Banner, Button, Card, Chip, Empty, ErrorState, Icon, IconButton, Input, Loading, Row, Segmented, SectionTitle, T } from '../../components/ui';
 import { radius, space } from '../../theme/tokens';
 import { fDate } from '../../utils/format';
 import { LOAN_STATE } from '../alumno/LoansScreen';
+import { ocultarCategoria } from '../../utils/gimnasio';
 
 const ESTADOS = { operativo: { label: 'Operativo', kind: 'success' }, mantenimiento: { label: 'Mantenimiento', kind: 'warning' }, fuera_de_servicio: { label: 'Fuera de servicio', kind: 'danger' } };
 const EMPTY = { nombre: '', descripcion: '', cantidad_total: '1', estado: 'operativo', prestable: false };
+
+/** Stock de ejercicios: muestra solo los ejercicios de gimnasio (sin las categorías de entrenamiento en casa). */
+function EjerciciosStock({ api }: { api: any }) {
+  const { colors: c } = useTheme();
+  if (api.loading) return <Loading />;
+  if (api.error) return <ErrorState error={api.error} onRetry={api.reload} />;
+  const ejercicios = api.data.ejercicios.filter((e) => !ocultarCategoria(e.categoria));
+  const categorias = api.data.categorias.filter((k) => !ocultarCategoria(k.nombre_categoria));
+  return (
+    <>
+      <Card style={{ marginBottom: space.md }}>
+        <T v="h3">{ejercicios.length} ejercicios en {categorias.length} categorías</T>
+        <T v="small" color={c.textMuted}>Solo se muestran los ejercicios de gimnasio.</T>
+      </Card>
+      {categorias.map((k) => {
+        const lista = ejercicios.filter((e) => e.categoria === k.nombre_categoria);
+        return (
+          <View key={k.id_categoria} style={{ marginBottom: space.md }}>
+            <SectionTitle title={`${k.nombre_categoria} · ${lista.length}`} />
+            {lista.map((e) => (
+              <Card key={e.id_ejercicio} style={{ marginBottom: space.sm }}>
+                <Row>
+                  <View style={{ flex: 1 }}>
+                    <T v="h3">{e.nombre}</T>
+                    <T v="small" color={c.textMuted}>{e.grupo_muscular}</T>
+                  </View>
+                  <Badge label={e.dificultad} kind={e.dificultad === 'Avanzado' ? 'danger' : e.dificultad === 'Intermedio' ? 'warning' : 'success'} />
+                </Row>
+              </Card>
+            ))}
+          </View>
+        );
+      })}
+    </>
+  );
+}
 
 /** Stock de equipamiento y gestión de préstamos (administrador). */
 export default function EquipmentScreen() {
@@ -19,6 +59,7 @@ export default function EquipmentScreen() {
   const [tab, setTab] = useState('stock');
   const eq = useApi('/equipment/list');
   const loans = useApi('/equipment/loans', { accion: 'listar' });
+  const ej = useApi('/exercises/list');
   const { run, busy, fieldErrors, formError, setFieldErrors, setFormError } = useAction();
   const [form, setForm] = useState<any>(null);
 
@@ -67,8 +108,8 @@ export default function EquipmentScreen() {
   };
 
   return (
-    <Screen header={<Header title="Stock" subtitle="Equipamiento y préstamos" right={tab === 'stock' ? <HeaderAction icon="plus" label="Agregar equipo" onPress={() => open(null)} /> : null} />} refreshing={eq.refreshing} onRefresh={() => { eq.refresh(); loans.refresh(); }}>
-      <Segmented value={tab} onChange={setTab} options={[{ value: 'stock', label: 'Equipamiento' }, { value: 'prestamos', label: 'Préstamos', count: pending || null }]} />
+    <Screen header={<Header title="Stock" subtitle="Equipamiento y préstamos" right={tab === 'stock' ? <HeaderAction icon="plus" label="Agregar equipo" onPress={() => open(null)} /> : null} />} refreshing={eq.refreshing} onRefresh={() => { eq.refresh(); loans.refresh(); ej.refresh(); }}>
+      <Segmented value={tab} onChange={setTab} options={[{ value: 'stock', label: 'Equipamiento' }, { value: 'ejercicios', label: 'Ejercicios' }, { value: 'prestamos', label: 'Préstamos', count: pending || null }]} />
       <View style={{ height: space.lg }} />
       {tab === 'stock' ? (
         eq.loading ? <Loading /> : eq.error ? <ErrorState error={eq.error} onRetry={eq.reload} /> : eq.data.map((e) => (
@@ -85,6 +126,8 @@ export default function EquipmentScreen() {
             </Row>
           </Card>
         ))
+      ) : tab === 'ejercicios' ? (
+        <EjerciciosStock api={ej} />
       ) : loans.loading ? <Loading /> : loans.error ? <ErrorState error={loans.error} onRetry={loans.reload} /> : !loans.data.length ? (
         <Empty icon="basket-outline" title="Sin préstamos" />
       ) : (

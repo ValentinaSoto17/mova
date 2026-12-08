@@ -1,13 +1,17 @@
-import React from 'react';
+/**
+ * Pantalla Rutinas (Alumno): las rutinas que le asignó su entrenador.
+ */
+import React, { useState } from 'react';
 import { View } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useApi } from '../../hooks/useApi';
 import { Header, Screen } from '../../components/Screen';
-import { Badge, Button, Card, Empty, ErrorState, Icon, Loading, Pill, Row, T } from '../../components/ui';
+import { Badge, Button, Card, Empty, ErrorState, Icon, Input, Loading, Pill, Row, T } from '../../components/ui';
 import { catStyle } from '../../theme/colors';
 import { space } from '../../theme/tokens';
 import { fDate, fRelative } from '../../utils/format';
 
+/** Datos (props) que recibe MyRoutines. */
 export interface MyRoutinesProps {
   navigation?: any;
 }
@@ -16,9 +20,14 @@ export interface MyRoutinesProps {
 export default function MyRoutines({ navigation }: MyRoutinesProps) {
   const { colors: c } = useTheme();
   const { data, error, loading, refreshing, refresh, reload } = useApi('/routines/list');
+  const [q, setQ] = useState('');
+  const texto = q.trim().toLowerCase();
+  const lista = (data || []).filter((r) => !texto || [r.nombre_rutina, r.categorias, r.descripcion].some((v) => (v || '').toLowerCase().includes(texto)));
 
   return (
     <Screen header={<Header title="Mis rutinas" subtitle="Asignadas por tu entrenador" />} refreshing={refreshing} onRefresh={refresh}>
+      <Input icon="magnify" placeholder="Buscar rutina por nombre o categoría" value={q} onChangeText={setQ} />
+      {!loading && !error && !!data?.length && !lista.length && <Empty icon="magnify-close" title="Sin resultados" message="Probá con otro nombre o categoría." />}
       {loading ? (
         <Loading />
       ) : error ? (
@@ -26,7 +35,7 @@ export default function MyRoutines({ navigation }: MyRoutinesProps) {
       ) : !data.length ? (
         <Empty icon="clipboard-text-outline" title="No tenés rutinas asignadas" message="Cuando tu entrenador te asigne una rutina, aparecerá acá." />
       ) : (
-        data.map((r) => {
+        lista.map((r) => {
           const cat = (r.categorias || '').split(', ')[0];
           const st = catStyle(cat);
           return (

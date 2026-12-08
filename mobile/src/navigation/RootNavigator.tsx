@@ -28,6 +28,7 @@ import StudentHome from '../screens/alumno/StudentHome';
 import MyRoutines from '../screens/alumno/MyRoutines';
 import WorkoutScreen from '../screens/alumno/WorkoutScreen';
 import LoansScreen from '../screens/alumno/LoansScreen';
+import SurveyScreen from '../screens/alumno/SurveyScreen';
 // Entrenador
 import TrainerHome from '../screens/entrenador/TrainerHome';
 import StudentsScreen from '../screens/entrenador/StudentsScreen';
@@ -86,6 +87,7 @@ const TABS = {
 // Opción propia: el ícono que muestra el menú lateral (DrawerContent) para cada pantalla
 type DrawerOptions = import('@react-navigation/drawer').DrawerNavigationOptions & { drawerIconName?: string };
 
+/** Pestañas de abajo según el rol (Alumno, Entrenador o Administrador). */
 function RoleTabs() {
   const { user } = useAuth();
   const { colors: c } = useTheme();
@@ -120,6 +122,7 @@ function RoleTabs() {
   );
 }
 
+/** Menú desplegable (se abre con el logo) que contiene las pestañas y las demás secciones. */
 function AppDrawer() {
   const { user } = useAuth();
   const { colors: c } = useTheme();
@@ -140,8 +143,9 @@ function AppDrawer() {
   );
 }
 
+/** Decide qué mostrar: pantallas de acceso si no hay sesión, o la app si la hay. */
 export default function RootNavigator() {
-  const { status, blocked } = useAuth();
+  const { status, blocked, encuestaOk } = useAuth();
   const { colors: c, isDark } = useTheme();
 
   const navTheme = {
@@ -150,11 +154,14 @@ export default function RootNavigator() {
   };
 
   if (status === 'loading') return <Loading label="Preparando MOVA…" />;
+  if (status === 'authed' && encuestaOk === null) return <Loading label="Preparando MOVA…" />;
 
   return (
     <NavigationContainer theme={navTheme} documentTitle={{ formatter: (o, r) => `MOVA · ${o?.title || r?.name || ''}` }}>
       <Stack.Navigator id="Root" screenOptions={{ headerShown: false, animation: 'slide_from_right', contentStyle: { backgroundColor: c.bg } }}>
-        {status === 'authed' ? (
+        {status === 'authed' && encuestaOk === false ? (
+          <Stack.Screen name="Encuesta" component={SurveyScreen} />
+        ) : status === 'authed' ? (
           <>
             <Stack.Screen name="App" component={AppDrawer} />
             <Stack.Screen name="RoutineDetail" component={RoutineDetail} />
