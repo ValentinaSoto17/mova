@@ -1,9 +1,13 @@
+/**
+ * Ilustración de un ejercicio: un cuadro con el color y el ícono de su categoría.
+ */
 import React, { useState } from 'react';
 import { Image, View, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { catStyle } from '../theme/colors';
 
+/** Datos (props) que recibe ExerciseArt. */
 export interface ExerciseArtProps {
   url?: string;
   categoria?: string;
@@ -11,13 +15,15 @@ export interface ExerciseArtProps {
   height?: number;
   radius?: number;
   iconScale?: number;
+  /** Miniatura liviana: color plano en vez de degradé (para listas largas). */
+  plano?: boolean;
 }
 
 /**
  * Imagen del ejercicio. Si tiene fotografía (URL) se muestra; si no, o si falla la carga,
  * se dibuja una ilustración con el color e ícono de su categoría.
  */
-export default function ExerciseArt({ url, categoria, size = 64, height, radius = 16, iconScale = 0.5 }: ExerciseArtProps) {
+export default function ExerciseArt({ url, categoria, size = 64, height, radius = 16, iconScale = 0.5, plano = false }: ExerciseArtProps) {
   const [failed, setFailed] = useState(false);
   const h: any = height || size; // número de píxeles (o "100%" si no se indica alto)
   const st = catStyle(categoria);
@@ -33,6 +39,13 @@ export default function ExerciseArt({ url, categoria, size = 64, height, radius 
     );
   }
   const iconSize = Math.min(typeof size === 'number' ? size : 400, h) * iconScale;
+  if (plano) {
+    return (
+      <View style={{ width: size as any, height: h, borderRadius: radius, backgroundColor: st.color, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+        <MaterialCommunityIcons name={st.icon} size={iconSize} color="#FFFFFF" />
+      </View>
+    );
+  }
   return (
     <LinearGradient
       colors={[st.color, shade(st.color)]}

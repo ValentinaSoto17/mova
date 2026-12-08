@@ -1,14 +1,14 @@
 /**
  * Pantalla Ejercicios: catálogo con búsqueda, categorías y dificultad.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useApi } from '../../hooks/useApi';
 import { Header, Screen, HeaderAction } from '../../components/Screen';
-import { Badge, Card, Chip, Empty, ErrorState, Icon, Input, Loading, Row, SectionTitle, T } from '../../components/ui';
+import { Badge, Button, Card, Chip, Empty, ErrorState, Icon, Input, Loading, Row, SectionTitle, T } from '../../components/ui';
 import ExerciseArt from '../../components/ExerciseArt';
 import { catStyle } from '../../theme/colors';
 import { ocultarCategoria } from '../../utils/gimnasio';
@@ -22,6 +22,37 @@ export interface CatalogScreenProps {
 
 const NIVELES = ['Principiante', 'Intermedio', 'Avanzado'];
 
+/** Cantidad de ejercicios que se dibujan por lote (el resto se carga con "Mostrar más"). */
+const LOTE = 20;
+
+/**
+ * Una fila del catálogo. Está memorizada: al abrir una descripción o escribir en el buscador,
+ * solo se vuelven a dibujar las filas que cambian, no toda la lista.
+ */
+const ExerciseRow = React.memo(function ExerciseRow({ e, abierta, onToggle, navigation }: { e: any; abierta: boolean; onToggle: (id: number) => void; navigation: any }) {
+  const { colors: c } = useTheme();
+  return (
+    <Card padded={false} style={{ marginBottom: space.sm }} onPress={() => navigation.navigate('ExerciseDetail', { id_ejercicio: e.id_ejercicio })}>
+      <Row style={{ padding: space.md }}>
+        <ExerciseArt url={e.fotografia_url} categoria={e.categoria} size={72} plano />
+        <View style={{ flex: 1, gap: 3 }}>
+          <T v="h3">{e.nombre}</T>
+          {!!e.descripcion && abierta && <T v="small" color={c.textMuted}>{e.descripcion}</T>}
+          {!!e.descripcion && (
+            <Pressable onPress={() => onToggle(e.id_ejercicio)} hitSlop={8} accessibilityRole="button">
+              <T v="small" color={c.primary} style={{ fontFamily: font.bold }}>{abierta ? 'Ver menos' : 'Ver más'}</T>
+            </Pressable>
+          )}
+          <Row gap={6} style={{ flexWrap: 'wrap' }}>
+            <Badge label={e.grupo_muscular} kind="muted" />
+            <Badge label={e.dificultad} kind={e.dificultad === 'Avanzado' ? 'danger' : e.dificultad === 'Intermedio' ? 'warning' : 'success'} />
+          </Row>
+        </View>
+      </Row>
+    </Card>
+  );
+});
+
 /** Catálogo de ejercicios organizado en tarjetas por categoría (nombres completos). */
 export default function CatalogScreen({ navigation, route }: CatalogScreenProps) {
   const { user } = useAuth();
@@ -34,6 +65,10 @@ export default function CatalogScreen({ navigation, route }: CatalogScreenProps)
   // Qué descripciones están expandidas (por id de ejercicio)
   const [abiertas, setAbiertas] = useState<Record<number, boolean>>({});
   const staff = user.rol !== 'Alumno';
+  // Cuántos ejercicios se muestran (crece de a LOTE con "Mostrar más")
+  const [limite, setLimite] = useState(LOTE);
+  useEffect(() => setLimite(LOTE), [cat, nivel, q]);
+  const toggleDescripcion = useCallback((id: number) => setAbiertas((a) => ({ ...a, [id]: !a[id] })), []);
   const cols = width >= 640 ? 3 : 2;
 
   const list = useMemo(() => {
@@ -113,28 +148,14 @@ export default function CatalogScreen({ navigation, route }: CatalogScreenProps)
           {!list.length ? (
             <Empty icon="magnify-close" title="Sin resultados" message="Probá con otro filtro o búsqueda." />
           ) : (
-            list.map((e) => (
-              <Card key={e.id_ejercicio} padded={false} style={{ marginBottom: space.sm }} onPress={() => navigation.navigate('ExerciseDetail', { id_ejercicio: e.id_ejercicio })}>
-                <Row style={{ padding: space.md }}>
-                  <ExerciseArt url={e.fotografia_url} categoria={e.categoria} size={72} />
-                  <View style={{ flex: 1, gap: 3 }}>
-                    <T v="h3">{e.nombre}</T>
-                    {!!e.descripcion && abiertas[e.id_ejercicio] && (
-                      <T v="small" color={c.textMuted}>{e.descripcion}</T>
-                    )}
-                    {!!e.descripcion && (
-                      <Pressable onPress={() => setAbiertas((a) => ({ ...a, [e.id_ejercicio]: !a[e.id_ejercicio] }))} hitSlop={8} accessibilityRole="button">
-                        <T v="small" color={c.primary} style={{ fontFamily: font.bold }}>{abiertas[e.id_ejercicio] ? 'Ver menos' : 'Ver más'}</T>
-                      </Pressable>
-                    )}
-                    <Row gap={6} style={{ flexWrap: 'wrap' }}>
-                      <Badge label={e.grupo_muscular} kind="muted" />
-                      <Badge label={e.dificultad} kind={e.dificultad === 'Avanzado' ? 'danger' : e.dificultad === 'Intermedio' ? 'warning' : 'success'} />
-                    </Row>
-                  </View>
-                </Row>
-              </Card>
-            ))
+            <>
+              {list.slice(0, limite).map((e) => (
+                <ExerciseRow key={e.id_ejercicio} e={e} abierta={!!abiertas[e.id_ejercicio]} onToggle={toggleDescripcion} navigation={navigation} />
+              ))}
+              {list.length > limite && (
+                <Button title={`Mostrar más (${list.length - limite} restantes)`} small onPress={() => setLimite((n) => n + LOTE)} style={{ marginTop: space.sm }} />
+              )}
+            </>
           )}
         </>
       )}
