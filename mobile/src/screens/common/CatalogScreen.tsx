@@ -68,7 +68,6 @@ export default function CatalogScreen({ navigation, route }: CatalogScreenProps)
         <ErrorState error={error} onRetry={reload} />
       ) : (
         <>
-          <Input icon="magnify" placeholder="Buscar por nombre o grupo muscular" value={q} onChangeText={setQ} />
           <View style={styles.grid}>
             {data.categorias.filter((k) => !ocultarCategoria(k.nombre_categoria)).map((k) => {
               const st = catStyle(k.nombre_categoria);
@@ -97,10 +96,17 @@ export default function CatalogScreen({ navigation, route }: CatalogScreenProps)
             })}
           </View>
 
+          <View style={{ marginTop: space.md }}>
+            <Input icon="magnify" placeholder="Buscar por nombre o grupo muscular" value={q} onChangeText={setQ} />
+          </View>
+
           <Row gap={space.sm} style={{ flexWrap: 'wrap', marginTop: space.md }}>
-            {NIVELES.map((n) => (
-              <Chip key={n} label={n} active={nivel === n} onPress={() => setNivel(nivel === n ? null : n)} />
-            ))}
+            {['Todos', ...NIVELES].map((n) => {
+              const activo = n === 'Todos' ? !nivel : nivel === n;
+              return (
+                <Chip key={n} label={n} active={activo} onPress={() => setNivel(n === 'Todos' || nivel === n ? null : n)} />
+              );
+            })}
           </Row>
 
           <SectionTitle title={catName || 'Todos los ejercicios'} action={cat || nivel || q ? 'Limpiar filtros' : null} onAction={() => { setCat(null); setNivel(null); setQ(''); }} />
@@ -113,13 +119,13 @@ export default function CatalogScreen({ navigation, route }: CatalogScreenProps)
                   <ExerciseArt url={e.fotografia_url} categoria={e.categoria} size={72} />
                   <View style={{ flex: 1, gap: 3 }}>
                     <T v="h3">{e.nombre}</T>
+                    {!!e.descripcion && abiertas[e.id_ejercicio] && (
+                      <T v="small" color={c.textMuted}>{e.descripcion}</T>
+                    )}
                     {!!e.descripcion && (
-                      <>
-                        <T v="small" color={c.textMuted} numberOfLines={abiertas[e.id_ejercicio] ? undefined : 1}>{e.descripcion}</T>
-                        <Pressable onPress={() => setAbiertas((a) => ({ ...a, [e.id_ejercicio]: !a[e.id_ejercicio] }))} hitSlop={8} accessibilityRole="button">
-                          <T v="small" color={c.primary} style={{ fontFamily: font.bold }}>{abiertas[e.id_ejercicio] ? 'Ocultar descripción' : 'Ver descripción'}</T>
-                        </Pressable>
-                      </>
+                      <Pressable onPress={() => setAbiertas((a) => ({ ...a, [e.id_ejercicio]: !a[e.id_ejercicio] }))} hitSlop={8} accessibilityRole="button">
+                        <T v="small" color={c.primary} style={{ fontFamily: font.bold }}>{abiertas[e.id_ejercicio] ? 'Ver menos' : 'Ver más'}</T>
+                      </Pressable>
                     )}
                     <Row gap={6} style={{ flexWrap: 'wrap' }}>
                       <Badge label={e.grupo_muscular} kind="muted" />
