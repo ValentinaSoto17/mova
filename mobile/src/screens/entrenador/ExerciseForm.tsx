@@ -1,3 +1,6 @@
+/**
+ * Formulario para crear o editar un ejercicio (Entrenador / Administrador).
+ */
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
@@ -9,12 +12,13 @@ import ExerciseArt from '../../components/ExerciseArt';
 import { catStyle } from '../../theme/colors';
 import { space } from '../../theme/tokens';
 
+/** Datos (props) que recibe ExerciseForm. */
 export interface ExerciseFormProps {
   route?: any;
   navigation?: any;
 }
 
-const NIVELES = ['Principiante', 'Intermedio', 'Avanzado'];
+const NIVELES = ['Principiante', 'Intermedio', 'Avanzado', 'Para todos'];
 
 /** Alta y modificación de ejercicios del catálogo. */
 export default function ExerciseForm({ route, navigation }: ExerciseFormProps) {

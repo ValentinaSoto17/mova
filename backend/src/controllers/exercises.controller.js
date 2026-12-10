@@ -1,3 +1,7 @@
+/**
+ * Controlador del catálogo de ejercicios.
+ * Todos pueden verlo; el entrenador y el admin pueden crear, editar y dar de baja ejercicios.
+ */
 const { query, one } = require('../config/db');
 const { ok, errors } = require('../utils/http');
 const { z, parse, rules } = require('../utils/validate');
@@ -17,7 +21,7 @@ exports.list = async (req, res) => {
     z.object({
       id_categoria: rules.id.optional(),
       id_grupo: rules.id.optional(),
-      dificultad: z.enum(['Principiante', 'Intermedio', 'Avanzado']).optional(),
+      dificultad: z.enum(['Principiante', 'Intermedio', 'Avanzado', 'Para todos']).optional(),
       buscar: z.string().trim().max(60).optional(),
     }),
     req.body
@@ -56,7 +60,7 @@ const exerciseSchema = {
   fotografia_url: z.string().trim().url('Ingresá una URL válida (https://...)').max(500).nullable().optional().or(z.literal('')),
   id_categoria: rules.id,
   id_grupo: rules.id,
-  dificultad: z.enum(['Principiante', 'Intermedio', 'Avanzado'], { errorMap: () => ({ message: 'Elegí la dificultad' }) }),
+  dificultad: z.enum(['Principiante', 'Intermedio', 'Avanzado', 'Para todos'], { errorMap: () => ({ message: 'Elegí la dificultad' }) }),
 };
 
 /** El entrenador solo puede modificar/eliminar los ejercicios que creó; el administrador, todos. */

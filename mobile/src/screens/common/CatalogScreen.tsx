@@ -45,7 +45,7 @@ const ExerciseRow = React.memo(function ExerciseRow({ e, abierta, onToggle, navi
           )}
           <Row gap={6} style={{ flexWrap: 'wrap' }}>
             <Badge label={e.grupo_muscular} kind="muted" />
-            <Badge label={e.dificultad} kind={e.dificultad === 'Avanzado' ? 'danger' : e.dificultad === 'Intermedio' ? 'warning' : 'success'} />
+            <Badge label={e.dificultad} kind={e.dificultad === 'Avanzado' ? 'danger' : e.dificultad === 'Intermedio' ? 'warning' : e.dificultad === 'Para todos' ? 'muted' : 'success'} />
           </Row>
         </View>
       </Row>
@@ -77,7 +77,7 @@ export default function CatalogScreen({ navigation, route }: CatalogScreenProps)
       (e) =>
         !ocultarCategoria(e.categoria) &&
         (!cat || e.id_categoria === cat) &&
-        (!nivel || e.dificultad === nivel) &&
+        (!nivel || e.dificultad === nivel || e.dificultad === 'Para todos') &&
         (!q || e.nombre.toLowerCase().includes(q.toLowerCase()) || e.grupo_muscular.toLowerCase().includes(q.toLowerCase()))
     );
   }, [data, cat, nivel, q]);
