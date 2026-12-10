@@ -1,3 +1,8 @@
+/**
+ * Pantalla de una conversación (chat).
+ * Se actualiza sola cada 3 segundos para mostrar los mensajes nuevos (tiempo real).
+ * Con una distribuidora, además muestra a qué email se envían los mensajes.
+ */
 import React, { useCallback, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,10 +15,12 @@ import { Banner, ErrorState, Icon, Loading, T } from '../../components/ui';
 import { font, MAX_WIDTH, radius, space } from '../../theme/tokens';
 import { fDateLong, fTime } from '../../utils/format';
 
+/** Datos (props) que recibe ChatScreen. */
 export interface ChatScreenProps {
   route?: any;
 }
 
+/** Conversación con otra persona, con el gimnasio o con una distribuidora. */
 export default function ChatScreen({ route }: ChatScreenProps) {
   const { tipo, id, nombre } = route.params;
   const { colors: c } = useTheme();
@@ -134,7 +141,8 @@ export default function ChatScreen({ route }: ChatScreenProps) {
           </View>
         </View>
       )}
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {/* Con el teclado abierto, la barra para escribir sube para no quedar tapada (iOS y Android) */}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         {loading ? (
           <Loading />
         ) : error ? (
