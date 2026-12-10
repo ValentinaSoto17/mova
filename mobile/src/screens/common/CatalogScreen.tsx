@@ -4,6 +4,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useApi } from '../../hooks/useApi';
@@ -59,6 +60,7 @@ export default function CatalogScreen({ navigation, route }: CatalogScreenProps)
   const { colors: c } = useTheme();
   const { width } = useWindowDimensions();
   const { data, error, loading, refreshing, refresh, reload } = useApi('/exercises/list');
+
   const [cat, setCat] = useState<any>(null);
   const [nivel, setNivel] = useState<any>(null);
   const [q, setQ] = useState('');
@@ -69,6 +71,18 @@ export default function CatalogScreen({ navigation, route }: CatalogScreenProps)
   const [limite, setLimite] = useState(LOTE);
   useEffect(() => setLimite(LOTE), [cat, nivel, q]);
   const toggleDescripcion = useCallback((id: number) => setAbiertas((a) => ({ ...a, [id]: !a[id] })), []);
+
+  // Ejercicios nuevos: la lista se vuelve a pedir cada 5 segundos mientras la pantalla está abierta,
+  // así los alumnos ven los ejercicios que el entrenador o el administrador acaba de crear.
+  useFocusEffect(
+    useCallback(() => {
+      const t = setInterval(() => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+        reload('poll');
+      }, 5000);
+      return () => clearInterval(t);
+    }, [reload])
+  );
   const cols = width >= 640 ? 3 : 2;
 
   const list = useMemo(() => {
