@@ -10,6 +10,7 @@ import { Header, Screen } from '../../components/Screen';
 import { Banner, Button, Chip, Input, Loading, Row, SectionTitle, T } from '../../components/ui';
 import ExerciseArt from '../../components/ExerciseArt';
 import { catStyle } from '../../theme/colors';
+import { ocultarCategoria } from '../../utils/gimnasio';
 import { space } from '../../theme/tokens';
 
 /** Datos (props) que recibe ExerciseForm. */
@@ -64,7 +65,7 @@ export default function ExerciseForm({ route, navigation }: ExerciseFormProps) {
           <Input label="Nombre" value={f.nombre} onChangeText={set('nombre')} error={fieldErrors.nombre} placeholder="Ej.: Sentadilla goblet" />
           <SectionTitle title="Categoría" style={{ marginTop: 0 }} />
           <Row gap={space.sm} style={{ flexWrap: 'wrap' }}>
-            {meta.data.categorias.map((k) => (
+            {meta.data.categorias.filter((k) => !ocultarCategoria(k.nombre_categoria)).map((k) => (
               <Chip key={k.id_categoria} label={k.nombre_categoria} icon={catStyle(k.nombre_categoria).icon} color={catStyle(k.nombre_categoria).color} active={f.id_categoria === k.id_categoria} onPress={() => set('id_categoria')(k.id_categoria)} />
             ))}
           </Row>
@@ -85,7 +86,6 @@ export default function ExerciseForm({ route, navigation }: ExerciseFormProps) {
           {fieldErrors.dificultad && <T v="small" color={c.danger} style={{ marginTop: -8, marginBottom: 8 }}>{fieldErrors.dificultad}</T>}
           <Input label="Descripción" multiline value={f.descripcion} onChangeText={set('descripcion')} error={fieldErrors.descripcion} />
           <Input label="Recomendación de ejecución" multiline value={f.recomendacion} onChangeText={set('recomendacion')} error={fieldErrors.recomendacion} placeholder="Técnica, postura, respiración…" />
-          <Input label="Fotografía (URL)" icon="image-outline" value={f.fotografia_url} onChangeText={set('fotografia_url')} error={fieldErrors.fotografia_url} autoCapitalize="none" keyboardType="url" placeholder="https://…/foto.jpg" hint="Si la dejás vacía se muestra una ilustración de la categoría." />
         </>
       )}
     </Screen>

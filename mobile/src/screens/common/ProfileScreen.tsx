@@ -1,14 +1,20 @@
+/**
+ * Pantalla Mi perfil: datos personales, apariencia, doble factor y cambio de contraseña.
+ */
 import React, { useEffect, useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useFeedback } from '../../context/FeedbackContext';
 import { useApi, useAction } from '../../hooks/useApi';
+import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
 import { Header, Screen } from '../../components/Screen';
 import { Avatar, Badge, Banner, Button, Card, Divider, ErrorState, Icon, Input, Loading, Row, SectionTitle, Segmented, T } from '../../components/ui';
 import { space } from '../../theme/tokens';
 import { fDate, fullName } from '../../utils/format';
 
+/** Datos (props) que recibe Field. */
 export interface FieldProps {
   icon?: any;
   label?: React.ReactNode;
@@ -67,6 +73,33 @@ export default function ProfileScreen() {
     }
   };
 
+  /**
+   * Cambia la foto de perfil: el usuario elige una imagen, se recorta cuadrada, se reduce a 512 px
+   * y se comprime en JPEG (buena calidad y poco peso). Se guarda como texto (data URI) en el perfil.
+   */
+  const cambiarFoto = async () => {
+    try {
+      const permiso = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permiso.granted) {
+        toast('Necesitamos permiso para ver tus fotos');
+        return;
+      }
+      const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 1 });
+      if (res.canceled || !res.assets?.[0]) return;
+      const img = await ImageManipulator.manipulateAsync(res.assets[0].uri, [{ resize: { width: 512 } }], {
+        compress: 0.85,
+        format: ImageManipulator.SaveFormat.JPEG,
+        base64: true,
+      });
+      const u = await save.run('/users/update-profile', { avatar_url: `data:image/jpeg;base64,${img.base64}` });
+      setData((d) => ({ ...d, ...u }));
+      setUser((x) => ({ ...x, ...u }));
+      toast('Foto de perfil actualizada');
+    } catch (e: any) {
+      toast(e?.message || 'No se pudo cambiar la foto');
+    }
+  };
+
   const changePassword = async () => {
     try {
       await pass.run('/users/change-password', pw);
@@ -104,7 +137,10 @@ export default function ProfileScreen() {
       ) : (
         <>
           <Card style={{ alignItems: 'center', paddingVertical: space.xl }}>
-            <Avatar name={fullName(p)} url={p.avatar_url} size={84} />
+            <Pressable onPress={cambiarFoto} accessibilityRole="button" accessibilityLabel="Cambiar foto de perfil" style={{ alignItems: 'center' }}>
+              <Avatar name={fullName(p)} url={p.avatar_url} size={84} />
+              <T v="small" color={c.primary} style={{ marginTop: 6, fontWeight: '700' }}>Cambiar foto</T>
+            </Pressable>
             <T v="h1" style={{ marginTop: space.md, textAlign: 'center' }}>{fullName(p)}</T>
             <T v="small" color={c.textMuted}>{p.email}</T>
             {p.rol !== 'Alumno' && (
@@ -199,6 +235,7 @@ export default function ProfileScreen() {
   );
 }
 
+/** Fila de un dato del perfil (ícono, nombre y valor). */
 function Field({ icon, label, value, last }: FieldProps) {
   const { colors: c } = useTheme();
   return (

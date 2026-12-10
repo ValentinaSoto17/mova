@@ -1,3 +1,8 @@
+/**
+ * Controlador de usuarios.
+ * Perfil propio, cambiar contraseña, doble factor, lista de usuarios y contactos,
+ * ficha de un usuario, y bloquear / desbloquear cuentas.
+ */
 const bcrypt = require('bcryptjs');
 const { query, one } = require('../config/db');
 const { ok, errors, HttpError } = require('../utils/http');
@@ -35,7 +40,13 @@ exports.updateProfile = async (req, res) => {
       altura_cm: z.coerce.number().int().min(100, 'Altura inválida').max(250, 'Altura inválida').nullable().optional(),
       peso_kg: z.coerce.number().min(25, 'Peso inválido').max(300, 'Peso inválido').nullable().optional(),
       objetivo: z.string().trim().max(150, 'Máximo 150 caracteres').nullable().optional(),
-      avatar_url: z.string().trim().url('URL inválida').max(500).nullable().optional().or(z.literal('')),
+      avatar_url: z
+        .string()
+        .trim()
+        .max(700000, 'La foto es demasiado pesada')
+        .refine((v) => v === '' || /^https:\/\//.test(v) || /^data:image\/(jpeg|png|webp);base64,/.test(v), 'Formato de foto no válido')
+        .nullable()
+        .optional(),
     }),
     req.body
   );
