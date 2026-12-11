@@ -1,4 +1,10 @@
+/**
+ * Controlador del Administrador.
+ * Crear, editar y eliminar usuarios, roles, entrenadores, cuotas (membresías),
+ * estadísticas del panel de Inicio y ejecución manual de las tareas automáticas.
+ */
 const bcrypt = require('bcryptjs');
+const realtime = require('../realtime');
 const { query, one, transaction } = require('../config/db');
 const { ok, errors } = require('../utils/http');
 const { z, parse, rules } = require('../utils/validate');
@@ -177,6 +183,7 @@ exports.memberships = async (req, res) => {
   );
   if (bloqueoCuota) await unblockUser(data.id_usuario);
   await notify(data.id_usuario, 'sistema', 'Pago registrado', `Se registró tu plan ${plan.nombre}. ¡Gracias!`);
+  realtime.emit('cuotas');
   return ok(res, { renovado: true, reactivado: Boolean(bloqueoCuota) });
 };
 

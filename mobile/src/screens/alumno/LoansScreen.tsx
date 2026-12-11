@@ -2,7 +2,7 @@
  * Pantalla Préstamo de material (Alumno): pedir material y ver el estado de cada pedido.
  */
 import React, { useCallback, useState } from 'react';
-import { useFocusEffect } from '@react-navigation/native';
+import { useTiempoReal } from '../../hooks/useTiempoReal';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useFeedback } from '../../context/FeedbackContext';
@@ -27,32 +27,25 @@ export default function LoansScreen() {
   const eq = useApi('/equipment/list');
   const loans = useApi('/equipment/loans', { accion: 'listar' });
   const recargarPrestamos = loans.reload;
-  // Se actualiza sola cada 5 segundos mientras la pantalla está abierta (pedidos y pagos nuevos)
-  useFocusEffect(
-    useCallback(() => {
-      const t = setInterval(() => {
-        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-        recargarPrestamos('poll');
-      }, 5000);
-      return () => clearInterval(t);
-    }, [recargarPrestamos])
-  );
+  // Aprobaciones y cambios de stock al instante
+  useTiempoReal(['prestamos', 'equipo'], () => {
+    recargarPrestamos('poll');
+    eq.reload('poll');
+  });
   const { run, busy, fieldErrors, formError, setFieldErrors, setFormError } = useAction();
   const [sel, setSel] = useState<any>(null);
   const [qty, setQty] = useState('1');
-  const [days, setDays] = useState(3);
 
   const open = (item) => {
     setSel(item);
     setQty('1');
-    setDays(3);
     setFieldErrors({});
     setFormError(null);
   };
 
   const request = async () => {
     try {
-      await run('/equipment/loans', { accion: 'solicitar', id_equipo: sel.id_equipo, cantidad: Number(qty), fecha_devolucion_prevista: addDays(days) });
+      await run('/equipment/loans', { accion: 'solicitar', id_equipo: sel.id_equipo, cantidad: Number(qty) });
       setSel(null);
       toast('Solicitud enviada. Te avisamos cuando se apruebe.');
       eq.reload();
@@ -83,7 +76,7 @@ export default function LoansScreen() {
       {tab === 'pedir' ? (
         eq.loading ? <Loading /> : eq.error ? <ErrorState error={eq.error} onRetry={eq.reload} /> : (
           <>
-            <Banner kind="info" message="Devolvé el material en la fecha indicada. Los atrasos pueden pausar tu cuenta." />
+            <Banner kind="info" message="Devolvé el material cuando termines de usarlo." />
             {eq.data.map((e) => (
               <Card key={e.id_equipo} style={{ marginBottom: space.sm }}>
                 <Row>
@@ -115,7 +108,7 @@ export default function LoansScreen() {
                 <Badge label={l.atrasado ? 'Atrasado' : st.label} kind={l.atrasado ? 'danger' : st.kind} icon={l.atrasado ? 'alert' : st.icon} />
               </Row>
               <T v="small" color={c.textMuted} style={{ marginTop: 4 }}>
-                Pedido el {fDate(l.fecha_solicitud)} · devolver el {fDate(l.fecha_devolucion_prevista)}
+                Pedido el {fDate(l.fecha_solicitud)}
               </T>
               {l.estado === 'pendiente' && <Button title="Cancelar solicitud" variant="ghost" small full={false} onPress={() => cancel(l)} style={{ marginTop: space.sm, paddingHorizontal: 0 }} />}
             </Card>
@@ -130,14 +123,6 @@ export default function LoansScreen() {
             <T v="small" color={c.textMuted} style={{ marginBottom: space.lg }}>Quedan {sel?.disponibles} disponibles.</T>
             {formError && !Object.keys(fieldErrors).length && <Banner message={formError.message} />}
             <Input label="Cantidad" icon="counter" keyboardType="number-pad" value={qty} onChangeText={(v) => setQty(v.replace(/\D/g, ''))} error={fieldErrors.cantidad} />
-            <SectionTitle title="¿Cuándo lo devolvés?" style={{ marginTop: 0 }} />
-            <Row gap={space.sm} style={{ flexWrap: 'wrap', marginBottom: space.md }}>
-              {[1, 3, 7, 14].map((d) => (
-                <Chip key={d} label={d === 1 ? 'Mañana' : `En ${d} días`} active={days === d} onPress={() => setDays(d)} />
-              ))}
-            </Row>
-            {fieldErrors.fecha_devolucion_prevista && <T v="small" color={c.danger}>{fieldErrors.fecha_devolucion_prevista}</T>}
-            <T v="small" color={c.textMuted} style={{ marginBottom: space.lg }}>Fecha de devolución: {fDate(addDays(days))}</T>
             <Button title="Enviar solicitud" icon="send" onPress={request} loading={busy} />
             <Button title="Cancelar" variant="ghost" onPress={() => setSel(null)} style={{ marginTop: space.sm }} />
           </Pressable>

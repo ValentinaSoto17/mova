@@ -2,7 +2,7 @@
  * Pantalla Stock (Administrador): equipamiento del gimnasio y préstamos a alumnos.
  */
 import React, { useCallback, useState } from 'react';
-import { useFocusEffect } from '@react-navigation/native';
+import { useTiempoReal } from '../../hooks/useTiempoReal';
 import { Modal, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useFeedback } from '../../context/FeedbackContext';
@@ -61,16 +61,11 @@ export default function EquipmentScreen() {
   const eq = useApi('/equipment/list');
   const loans = useApi('/equipment/loans', { accion: 'listar' });
   const recargarPrestamos = loans.reload;
-  // Se actualiza sola cada 5 segundos mientras la pantalla está abierta (pedidos y pagos nuevos)
-  useFocusEffect(
-    useCallback(() => {
-      const t = setInterval(() => {
-        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-        recargarPrestamos('poll');
-      }, 5000);
-      return () => clearInterval(t);
-    }, [recargarPrestamos])
-  );
+  // Pedidos y cambios de stock al instante
+  useTiempoReal(['prestamos', 'equipo'], () => {
+    recargarPrestamos('poll');
+    eq.reload('poll');
+  });
   const ej = useApi('/exercises/list');
   const { run, busy, fieldErrors, formError, setFieldErrors, setFormError } = useAction();
   const [form, setForm] = useState<any>(null);
@@ -150,7 +145,7 @@ export default function EquipmentScreen() {
               <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <View style={{ flex: 1 }}>
                   <T v="h3">{l.cantidad} × {l.equipo}</T>
-                  <T v="small" color={c.textMuted}>{l.alumno} · pedido {fDate(l.fecha_solicitud)} · devolver {fDate(l.fecha_devolucion_prevista)}</T>
+                  <T v="small" color={c.textMuted}>{l.alumno} · pedido {fDate(l.fecha_solicitud)}</T>
                 </View>
                 <Badge label={l.atrasado ? 'Atrasado' : st.label} kind={l.atrasado ? 'danger' : st.kind} />
               </Row>

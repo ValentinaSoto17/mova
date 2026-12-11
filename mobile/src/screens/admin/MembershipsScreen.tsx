@@ -2,7 +2,7 @@
  * Pantalla Cuotas (Administrador): vencimientos de cada alumno y registro de pagos.
  */
 import React, { useCallback, useState } from 'react';
-import { useFocusEffect } from '@react-navigation/native';
+import { useTiempoReal } from '../../hooks/useTiempoReal';
 import { useTheme } from '../../context/ThemeContext';
 import { useApi } from '../../hooks/useApi';
 import { Header, Screen } from '../../components/Screen';
@@ -20,16 +20,8 @@ export default function MembershipsScreen({ navigation }: MembershipsScreenProps
   const { colors: c } = useTheme();
   const [filter, setFilter] = useState('todas');
   const { data, error, loading, refreshing, refresh, reload } = useApi('/admin/memberships', { accion: 'listar' });
-  // Se actualiza sola cada 5 segundos mientras la pantalla está abierta (pedidos y pagos nuevos)
-  useFocusEffect(
-    useCallback(() => {
-      const t = setInterval(() => {
-        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-        reload('poll');
-      }, 5000);
-      return () => clearInterval(t);
-    }, [reload])
-  );
+  // Pagos registrados al instante
+  useTiempoReal(['cuotas'], () => reload('poll'));
 
   const list = (data || []).filter((m) => (filter === 'vencidas' ? m.dias_restantes < 0 : filter === 'proximas' ? m.dias_restantes >= 0 && m.dias_restantes <= 7 : true));
   const vencidas = (data || []).filter((m) => m.dias_restantes < 0).length;

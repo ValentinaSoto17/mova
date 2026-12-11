@@ -3,6 +3,7 @@
  * Todos pueden verlo; el entrenador y el admin pueden crear, editar y dar de baja ejercicios.
  */
 const { query, one } = require('../config/db');
+const realtime = require('../realtime');
 const { ok, errors } = require('../utils/http');
 const { z, parse, rules } = require('../utils/validate');
 
@@ -21,7 +22,7 @@ exports.list = async (req, res) => {
     z.object({
       id_categoria: rules.id.optional(),
       id_grupo: rules.id.optional(),
-      dificultad: z.enum(['Principiante', 'Intermedio', 'Avanzado', 'Para todos']).optional(),
+      dificultad: z.enum(['Principiante', 'Intermedio', 'Avanzado']).optional(),
       buscar: z.string().trim().max(60).optional(),
     }),
     req.body
@@ -60,7 +61,7 @@ const exerciseSchema = {
   fotografia_url: z.string().trim().url('Ingresá una URL válida (https://...)').max(500).nullable().optional().or(z.literal('')),
   id_categoria: rules.id,
   id_grupo: rules.id,
-  dificultad: z.enum(['Principiante', 'Intermedio', 'Avanzado', 'Para todos'], { errorMap: () => ({ message: 'Elegí la dificultad' }) }),
+  dificultad: z.enum(['Principiante', 'Intermedio', 'Avanzado'], { errorMap: () => ({ message: 'Elegí la dificultad' }) }),
 };
 
 /** El entrenador solo puede modificar/eliminar los ejercicios que creó; el administrador, todos. */
@@ -83,6 +84,7 @@ exports.manage = async (req, res) => {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [d.nombre, d.descripcion, d.recomendacion || null, d.fotografia_url || null, d.id_categoria, d.id_grupo, d.dificultad, req.user.id_usuario]
     );
+    realtime.emit('ejercicios');
     return ok(res, await one(`${EX_SELECT} WHERE e.id_ejercicio = ?`, [r.insertId]), 201);
   }
 
@@ -94,6 +96,7 @@ exports.manage = async (req, res) => {
         WHERE id_ejercicio = ?`,
       [d.nombre, d.descripcion, d.recomendacion || null, d.fotografia_url || null, d.id_categoria, d.id_grupo, d.dificultad, d.id_ejercicio]
     );
+    realtime.emit('ejercicios');
     return ok(res, await one(`${EX_SELECT} WHERE e.id_ejercicio = ?`, [d.id_ejercicio]));
   }
 
@@ -111,5 +114,6 @@ exports.manage = async (req, res) => {
   }
   // Baja lógica: se conserva para el historial de progreso
   await query('UPDATE exercises SET activo = FALSE WHERE id_ejercicio = ?', [id_ejercicio]);
+  realtime.emit('ejercicios');
   return ok(res, { id_ejercicio, eliminado: true });
 };

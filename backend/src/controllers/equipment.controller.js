@@ -1,4 +1,9 @@
+/**
+ * Controlador de equipamiento y préstamos.
+ * El admin gestiona el stock; el alumno pide material y el admin aprueba, rechaza o marca devuelto.
+ */
 const { query, one } = require('../config/db');
+const realtime = require('../realtime');
 const { ok, errors } = require('../utils/http');
 const { z, parse, rules } = require('../utils/validate');
 const { notify } = require('../services/accounts');
@@ -32,6 +37,7 @@ exports.manage = async (req, res) => {
     const r = await query('INSERT INTO equipment (nombre, descripcion, cantidad_total, estado, prestable) VALUES (?, ?, ?, ?, ?)', [
       d.nombre, d.descripcion || null, d.cantidad_total, d.estado, d.prestable,
     ]);
+    realtime.emit('equipo');
     return ok(res, { id_equipo: r.insertId }, 201);
   }
   if (accion === 'editar') {
@@ -45,6 +51,7 @@ exports.manage = async (req, res) => {
     await query('UPDATE equipment SET nombre = ?, descripcion = ?, cantidad_total = ?, estado = ?, prestable = ? WHERE id_equipo = ?', [
       d.nombre, d.descripcion || null, d.cantidad_total, d.estado, d.prestable, d.id_equipo,
     ]);
+    realtime.emit('equipo');
     return ok(res, { id_equipo: d.id_equipo });
   }
   const d = parse(z.object({ id_equipo: rules.id, confirmacion: z.boolean().optional() }), req.body);
@@ -54,6 +61,7 @@ exports.manage = async (req, res) => {
     throw errors.conflict('El equipo tiene préstamos registrados. Marcalo como "fuera de servicio" en lugar de eliminarlo.');
   }
   await query('DELETE FROM equipment WHERE id_equipo = ?', [d.id_equipo]);
+  realtime.emit('equipo');
   return ok(res, { id_equipo: d.id_equipo, eliminado: true });
 };
 
@@ -81,7 +89,7 @@ exports.loans = async (req, res) => {
       z.object({
         id_equipo: rules.id,
         cantidad: z.coerce.number().int().min(1, 'Mínimo 1').max(5, 'Máximo 5 unidades'),
-        fecha_devolucion_prevista: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Elegí la fecha de devolución'),
+        fecha_devolucion_prevista: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida').nullable().optional(),
       }),
       req.body
     );
@@ -94,10 +102,13 @@ exports.loans = async (req, res) => {
     }
     const pend = await one(`SELECT COUNT(*) AS n FROM equipment_loans WHERE id_alumno = ? AND estado IN ('pendiente','aprobado')`, [me.id_usuario]);
     if (pend.n >= 3) throw errors.badRequest('Tenés 3 préstamos activos. Devolvé alguno para pedir otro.');
+    // Sin fecha de devolución: el plazo por defecto es de 30 días
+    const fecha = d.fecha_devolucion_prevista ?? null;
     const r = await query(
       `INSERT INTO equipment_loans (id_equipo, id_alumno, cantidad, fecha_devolucion_prevista)
-       SELECT ?, ?, ?, ? FROM DUAL WHERE ? BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY)`,
-      [d.id_equipo, me.id_usuario, d.cantidad, d.fecha_devolucion_prevista, d.fecha_devolucion_prevista]
+       SELECT ?, ?, ?, COALESCE(?, DATE_ADD(CURDATE(), INTERVAL 30 DAY)) FROM DUAL
+        WHERE COALESCE(?, CURDATE()) BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY)`,
+      [d.id_equipo, me.id_usuario, d.cantidad, fecha, fecha]
     );
     if (!r.affectedRows) {
       const err = errors.badRequest('Fecha inválida', { fields: { fecha_devolucion_prevista: 'Entre hoy y 30 días' } });
@@ -106,6 +117,7 @@ exports.loans = async (req, res) => {
     }
     const admins = await query("SELECT id_usuario FROM users WHERE id_rol = 1 AND estado = 'activo'");
     for (const a of admins) await notify(a.id_usuario, 'prestamo', 'Nueva solicitud de préstamo', `${me.nombre} ${me.apellido} pidió ${d.cantidad} × ${eq.nombre}.`);
+    realtime.emit('prestamos');
     return ok(res, { id_prestamo: r.insertId }, 201);
   }
 
@@ -119,6 +131,7 @@ exports.loans = async (req, res) => {
   if (accion === 'cancelar') {
     if (me.rol !== 'Alumno' || loan.id_alumno !== me.id_usuario || loan.estado !== 'pendiente') throw errors.badRequest('Solo podés cancelar tus solicitudes pendientes');
     await query(`UPDATE equipment_loans SET estado = 'rechazado' WHERE id_prestamo = ?`, [d.id_prestamo]);
+    realtime.emit('prestamos');
     return ok(res, { id_prestamo: d.id_prestamo, estado: 'rechazado' });
   }
   if (me.rol !== 'Administrador') throw errors.forbidden('Solo el administrador gestiona los préstamos');
@@ -136,5 +149,6 @@ exports.loans = async (req, res) => {
   );
   const textos = { aprobado: 'fue aprobado. Retiralo en recepción.', rechazado: 'fue rechazado.', devuelto: 'se registró como devuelto. ¡Gracias!' };
   await notify(loan.id_alumno, 'prestamo', 'Actualización de préstamo', `Tu préstamo de ${loan.equipo} ${textos[to]}`);
+  realtime.emit('prestamos');
   return ok(res, { id_prestamo: d.id_prestamo, estado: to });
 };
