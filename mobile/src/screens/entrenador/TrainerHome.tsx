@@ -1,22 +1,31 @@
+/**
+ * Pantalla de Inicio del Entrenador: entrenamientos de la semana,
+ * revisiones próximas y actividad reciente de sus alumnos.
+ */
 import React from 'react';
 import { Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useApi } from '../../hooks/useApi';
+import { useTiempoReal } from '../../hooks/useTiempoReal';
 import { Header, Screen, HeaderAction } from '../../components/Screen';
 import { Avatar, Badge, Card, Empty, ErrorState, Icon, ListItem, Loading, Row, SectionTitle, StatTile, T } from '../../components/ui';
 import { font, radius, space } from '../../theme/tokens';
-import { bpStatus, fDate, fRelative, greeting } from '../../utils/format';
+import { bpStatus, fDate, fRelative, fTime, greeting } from '../../utils/format';
 
+/** Datos (props) que recibe TrainerHome. */
 export interface TrainerHomeProps {
   navigation?: any;
 }
 
+/** Inicio del entrenador. */
 export default function TrainerHome({ navigation }: TrainerHomeProps) {
   const { user } = useAuth();
   const { colors: c } = useTheme();
   const { data: s, error, loading, refreshing, refresh, reload } = useApi('/progress/summary');
+  // Asistencias de hoy al instante
+  useTiempoReal(['asistencias'], () => reload('poll'));
 
   return (
     <Screen
@@ -40,6 +49,23 @@ export default function TrainerHome({ navigation }: TrainerHomeProps) {
             <StatTile icon="clipboard-list" label="Mis rutinas" value={s.rutinas} color={c.gold} />
             <StatTile icon="message-badge" label="Sin leer" value={s.mensajes_sin_leer} color={c.coral} />
           </Row>
+
+          <SectionTitle title="Asistencias de hoy" />
+          {s.asistencias_hoy?.length ? (
+            s.asistencias_hoy.map((a) => (
+              <Card key={a.id_alumno} style={{ marginBottom: space.sm }} onPress={() => navigation.navigate('StudentProgress', { id_alumno: a.id_alumno, nombre: a.alumno })}>
+                <Row gap={space.md}>
+                  <Icon name="map-marker-check" size={22} color={c.success} />
+                  <View style={{ flex: 1 }}>
+                    <T v="h3">{a.alumno}</T>
+                    <T v="small" color={c.textMuted}>Llegó a las {fTime(a.hora)}</T>
+                  </View>
+                </Row>
+              </Card>
+            ))
+          ) : (
+            <Card><T v="small" color={c.textMuted}>Todavía no vino ningún alumno hoy.</T></Card>
+          )}
 
           <SectionTitle title="Revisiones próximas" />
           {!s.revisiones.length ? (

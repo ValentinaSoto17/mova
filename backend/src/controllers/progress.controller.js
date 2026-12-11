@@ -1,8 +1,15 @@
+/**
+ * Controlador de progreso y asistencia.
+ * El alumno registra cada entrenamiento (duración, pulsaciones, presión, peso, esfuerzo);
+ * el entrenador y el admin ven el historial y los resúmenes semanales.
+ */
 const { query, one, transaction } = require('../config/db');
+const realtime = require('../realtime');
 const { ok, errors } = require('../utils/http');
 const { z, parse, rules } = require('../utils/validate');
 const { notify } = require('../services/accounts');
 
+/** Regla de validación para un número entero opcional entre min y max. */
 const optInt = (min, max, label) =>
   z.coerce.number().int(`${label}: número entero`).min(min, `${label}: mínimo ${min}`).max(max, `${label}: máximo ${max}`).nullable().optional();
 
@@ -78,6 +85,7 @@ exports.create = async (req, res) => {
   return ok(res, { id_progreso: id, calorias }, 201);
 };
 
+/** Decide de qué alumno se piden los datos y revisa que el usuario tenga permiso. */
 async function resolveStudent(req, idAlumno) {
   const me = req.user;
   if (me.rol === 'Alumno') return me.id_usuario;
@@ -247,7 +255,16 @@ exports.summary = async (req, res) => {
         [me.id_usuario]
       ),
     ]);
-    return ok(res, { ...base, alumnos, sesiones_semana: sesiones.n, rutinas: rutinas.n, revisiones, actividad });
+    // Alumnos del entrenador que registraron asistencia hoy (se ve en su inicio)
+    const asistencias_hoy = await query(
+      `SELECT u.id_usuario AS id_alumno, CONCAT(u.nombre, ' ', u.apellido) AS alumno, MAX(a.fecha_hora) AS hora
+         FROM attendance a JOIN users u ON u.id_usuario = a.id_usuario
+        WHERE u.id_entrenador = ? AND DATE(a.fecha_hora) = CURDATE()
+        GROUP BY u.id_usuario, u.nombre, u.apellido
+        ORDER BY hora DESC`,
+      [me.id_usuario]
+    );
+    return ok(res, { ...base, alumnos, sesiones_semana: sesiones.n, rutinas: rutinas.n, revisiones, actividad, asistencias_hoy });
   }
 
   // Administrador: resumen corto (las métricas completas están en /api/admin/stats)
@@ -266,5 +283,6 @@ exports.checkin = async (req, res) => {
   const ya = await one('SELECT 1 FROM attendance WHERE id_usuario = ? AND DATE(fecha_hora) = CURDATE()', [req.user.id_usuario]);
   if (ya) return ok(res, { registrada: false, mensaje: 'Ya registraste tu asistencia hoy' });
   await query('INSERT INTO attendance (id_usuario) VALUES (?)', [req.user.id_usuario]);
+  realtime.emit('asistencias');
   return ok(res, { registrada: true, mensaje: '¡Asistencia registrada!' });
 };

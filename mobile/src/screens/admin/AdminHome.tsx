@@ -1,9 +1,14 @@
+/**
+ * Pantalla de Inicio del Administrador.
+ * Arriba "Para hoy" (lo que hay que resolver), después accesos rápidos y estadísticas.
+ */
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useApi } from '../../hooks/useApi';
+import { useTiempoReal } from '../../hooks/useTiempoReal';
 import { Header, Screen, HeaderAction } from '../../components/Screen';
 import { Avatar, Badge, Card, ErrorState, Icon, ListItem, Loading, Row, SectionTitle, StatTile, T } from '../../components/ui';
 import { LogoMark } from '../../components/Logo';
@@ -11,6 +16,7 @@ import { BarChart } from '../../components/Charts';
 import { font, radius, space } from '../../theme/tokens';
 import { fDate, fDateLong, fDay, greeting, isoDate } from '../../utils/format';
 
+/** Datos (props) que recibe AdminHome. */
 export interface AdminHomeProps {
   navigation?: any;
 }
@@ -32,6 +38,8 @@ export default function AdminHome({ navigation }: AdminHomeProps) {
   const { user } = useAuth();
   const { colors: c } = useTheme();
   const { data: s, error, loading, refreshing, refresh, reload } = useApi('/admin/stats');
+  // Asistencias nuevas al instante en el gráfico de la semana
+  useTiempoReal(['asistencias'], () => reload('poll'));
   const sum = useApi('/progress/summary');
 
   const days = Array.from({ length: 14 }).map((_, i) => {
