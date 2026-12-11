@@ -1,7 +1,8 @@
 /**
  * Pantalla Stock (Administrador): equipamiento del gimnasio y préstamos a alumnos.
  */
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import { Modal, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useFeedback } from '../../context/FeedbackContext';
@@ -59,6 +60,17 @@ export default function EquipmentScreen() {
   const [tab, setTab] = useState('stock');
   const eq = useApi('/equipment/list');
   const loans = useApi('/equipment/loans', { accion: 'listar' });
+  const recargarPrestamos = loans.reload;
+  // Se actualiza sola cada 5 segundos mientras la pantalla está abierta (pedidos y pagos nuevos)
+  useFocusEffect(
+    useCallback(() => {
+      const t = setInterval(() => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+        recargarPrestamos('poll');
+      }, 5000);
+      return () => clearInterval(t);
+    }, [recargarPrestamos])
+  );
   const ej = useApi('/exercises/list');
   const { run, busy, fieldErrors, formError, setFieldErrors, setFormError } = useAction();
   const [form, setForm] = useState<any>(null);

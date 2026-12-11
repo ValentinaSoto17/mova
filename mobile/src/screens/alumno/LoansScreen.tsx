@@ -1,4 +1,8 @@
-import React, { useState } from 'react';
+/**
+ * Pantalla Préstamo de material (Alumno): pedir material y ver el estado de cada pedido.
+ */
+import React, { useCallback, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useFeedback } from '../../context/FeedbackContext';
@@ -22,6 +26,17 @@ export default function LoansScreen() {
   const [tab, setTab] = useState('pedir');
   const eq = useApi('/equipment/list');
   const loans = useApi('/equipment/loans', { accion: 'listar' });
+  const recargarPrestamos = loans.reload;
+  // Se actualiza sola cada 5 segundos mientras la pantalla está abierta (pedidos y pagos nuevos)
+  useFocusEffect(
+    useCallback(() => {
+      const t = setInterval(() => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+        recargarPrestamos('poll');
+      }, 5000);
+      return () => clearInterval(t);
+    }, [recargarPrestamos])
+  );
   const { run, busy, fieldErrors, formError, setFieldErrors, setFormError } = useAction();
   const [sel, setSel] = useState<any>(null);
   const [qty, setQty] = useState('1');
