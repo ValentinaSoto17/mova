@@ -5,6 +5,7 @@
  *  - Dueño → Distribuidora: se guarda y se envía por email al proveedor.
  */
 const { query, one } = require('../config/db');
+const realtime = require('../realtime');
 const { ok, errors } = require('../utils/http');
 const { z, parse, rules } = require('../utils/validate');
 const { notify } = require('../services/accounts');
@@ -175,6 +176,7 @@ exports.send = async (req, res) => {
     }
   }
   const msg = await one('SELECT id_mensaje, id_emisor, contenido, fecha_envio FROM messages WHERE id_mensaje = ?', [r.insertId]);
+  realtime.emit('mensajes');
   return ok(res, { ...msg, mio: true, emisor: `${me.nombre} ${me.apellido}`, ...(emailInfo ? { email: emailInfo } : {}) }, 201);
 };
 

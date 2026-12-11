@@ -6,7 +6,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect } from '@react-navigation/native';
+import { useTiempoReal } from '../../hooks/useTiempoReal';
 import { useTheme } from '../../context/ThemeContext';
 import { api } from '../../api/client';
 import { useApi } from '../../hooks/useApi';
@@ -36,17 +36,9 @@ export default function ChatScreen({ route }: ChatScreenProps) {
   const [newMail, setNewMail] = useState('');
   const [mailError, setMailError] = useState<string | null>(null);
 
-  // Chat en tiempo real: mientras la conversación está abierta se actualiza cada 3 segundos
-  // (se pausa si la pestaña del navegador no está visible, para no gastar datos).
-  useFocusEffect(
-    useCallback(() => {
-      const t = setInterval(() => {
-        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-        reload('poll');
-      }, 3000);
-      return () => clearInterval(t);
-    }, [reload])
-  );
+
+  // Mensajes nuevos al instante
+  useTiempoReal(['mensajes'], () => reload('poll'));
 
   // Baja al último mensaje solo cuando llega uno nuevo (no mientras se leen mensajes viejos)
   const scrollIfNew = () => {
