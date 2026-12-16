@@ -46,7 +46,7 @@ export function Header({ title, subtitle, back, right }: HeaderProps) {
     <View style={[styles.header, { paddingTop: insets.top + space.sm, backgroundColor: c.mode === 'dark' ? 'rgba(13,12,23,0.72)' : 'rgba(246,245,251,0.78)', borderBottomColor: c.border }]}>
       <View style={[styles.headerInner, { paddingHorizontal: pad }]}>
         {back && <IconButton icon="arrow-left" label="Volver" onPress={() => nav.goBack()} />}
-        <LogoMenuButton inSubpage={!!back} />
+        <MenuYLogo inSubpage={!!back} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text numberOfLines={1} style={{ fontFamily: font.extrabold, fontSize: 21, color: c.text, letterSpacing: -0.3 }}>
             {title}
@@ -64,29 +64,32 @@ export function Header({ title, subtitle, back, right }: HeaderProps) {
 }
 
 /**
- * Logo de MOVA (arriba a la izquierda, igual en los 3 perfiles).
- * - En las secciones principales abre el menú desplegable de MOVA (se despliega desde la izquierda).
- * - En las pantallas internas (detalle, formulario, chat) lleva de vuelta al Inicio.
+ * Botón de menú (hamburguesa) con el logo de MOVA al lado.
+ * - En las secciones principales, la hamburguesa abre el menú desplegable.
+ * - En las pantallas internas no aparece la hamburguesa (sí la flecha para volver).
+ * - El logo siempre lleva al Inicio.
  */
-function LogoMenuButton({ inSubpage }: { inSubpage: boolean }) {
+function MenuYLogo({ inSubpage }: { inSubpage: boolean }) {
   const { colors: c } = useTheme();
   const nav = useNavigation<any>();
-  const onPress = () => {
-    if (inSubpage) nav.navigate('App', { screen: 'Main', params: { screen: 'Inicio' } });
-    else nav.dispatch(DrawerActions.openDrawer());
-  };
+  const irInicio = () => nav.navigate('App', { screen: 'Main', params: { screen: 'Inicio' } });
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={inSubpage ? 'Ir al inicio' : 'Abrir el menú de MOVA'}
-      onPress={onPress}
-      style={({ pressed, hovered }: any) => [
-        styles.logoBox,
-        { backgroundColor: hovered ? c.primarySoft : c.surfaceAlt, transform: [{ scale: pressed ? 0.94 : 1 }] },
-      ]}
-    >
-      <LogoMark size={34} />
-    </Pressable>
+    <View style={styles.menuLogo}>
+      {!inSubpage && (
+        <IconButton icon="menu" label="Abrir el menú" size={26} onPress={() => nav.dispatch(DrawerActions.openDrawer())} />
+      )}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Ir al inicio"
+        onPress={irInicio}
+        style={({ pressed, hovered }: any) => [
+          styles.logoBox,
+          { backgroundColor: hovered ? c.primarySoft : c.surfaceAlt, transform: [{ scale: pressed ? 0.94 : 1 }] },
+        ]}
+      >
+        <LogoMark size={34} />
+      </Pressable>
+    </View>
   );
 }
 
@@ -152,6 +155,7 @@ export { Icon };
 const styles = StyleSheet.create({
   header: { borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: space.md },
   headerInner: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center' },
+  menuLogo: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   logoBox: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   content: { width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', flexGrow: 1 },
   footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.md, paddingHorizontal: space.lg },

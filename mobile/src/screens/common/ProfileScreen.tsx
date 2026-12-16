@@ -1,5 +1,6 @@
 /**
  * Pantalla Mi perfil: datos personales, apariencia, doble factor y cambio de contraseña.
+ * Cada dato se edita por separado: al lado de cada uno está el botón "Editar".
  */
 import React, { useEffect, useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
@@ -14,12 +15,17 @@ import { Avatar, Badge, Banner, Button, Card, Divider, ErrorState, Icon, Input, 
 import { space } from '../../theme/tokens';
 import { fDate, fullName } from '../../utils/format';
 
-/** Datos (props) que recibe Field. */
-export interface FieldProps {
-  icon?: any;
-  label?: React.ReactNode;
-  value?: any;
-  last?: any;
+/** Valores del formulario de datos personales, tomados del perfil. */
+function formDesde(u: any) {
+  return {
+    nombre: u.nombre || '',
+    apellido: u.apellido || '',
+    telefono: u.telefono || '',
+    fecha_nacimiento: u.fecha_nacimiento || '',
+    altura_cm: u.altura_cm ? String(u.altura_cm) : '',
+    peso_kg: u.peso_kg ? String(u.peso_kg) : '',
+    objetivo: u.objetivo || '',
+  };
 }
 
 /**
@@ -33,27 +39,19 @@ export default function ProfileScreen() {
   const { data: p, setData, error, loading, reload } = useApi('/users/profile');
   const save = useAction();
   const pass = useAction();
-  const [edit, setEdit] = useState(false);
+  // Dato que se está editando en este momento (null = ninguno)
+  const [campo, setCampo] = useState<string | null>(null);
   const [f, setF] = useState<Record<string, any>>({});
   const [pw, setPw] = useState({ actual: '', nueva: '' });
 
   useEffect(() => {
-    if (p) {
-      setF({
-        nombre: p.nombre,
-        apellido: p.apellido,
-        telefono: p.telefono || '',
-        fecha_nacimiento: p.fecha_nacimiento || '',
-        altura_cm: p.altura_cm ? String(p.altura_cm) : '',
-        peso_kg: p.peso_kg ? String(p.peso_kg) : '',
-        objetivo: p.objetivo || '',
-      });
-    }
+    if (p) setF(formDesde(p));
   }, [p]);
 
   const set = (k) => (v) => setF((s) => ({ ...s, [k]: v }));
 
-  const submit = async () => {
+  /** Guarda el dato que se editó y vuelve a mostrarlo como texto. */
+  const guardarCampo = async () => {
     try {
       const body = {
         ...f,
@@ -66,11 +64,17 @@ export default function ProfileScreen() {
       const u = await save.run('/users/update-profile', body);
       setData((d) => ({ ...d, ...u }));
       setUser((x) => ({ ...x, ...u }));
-      setEdit(false);
-      toast('Perfil actualizado');
+      setCampo(null);
+      toast('Dato actualizado');
     } catch {
-      /* errores debajo de cada campo */
+      /* errores debajo del campo */
     }
+  };
+
+  /** Descarta los cambios del dato que se estaba editando. */
+  const cancelarCampo = () => {
+    setCampo(null);
+    if (p) setF(formDesde(p));
   };
 
   /**
@@ -125,11 +129,26 @@ export default function ProfileScreen() {
     }
   };
 
-  return (
-    <Screen
-      header={<Header title="Mi perfil" right={p && !edit ? <Pressable onPress={() => setEdit(true)} hitSlop={8}><T v="small" color={c.primary} style={{ fontWeight: '700' }}>Editar</T></Pressable> : null} />}
-      footer={edit ? <Row><Button title="Cancelar" variant="outline" style={{ flex: 1 }} onPress={() => { setEdit(false); reload(); }} /><Button title="Guardar" icon="content-save" style={{ flex: 1 }} loading={save.busy} onPress={submit} /></Row> : null}
+  /** Fila de un dato: en modo lectura muestra el valor y el botón Editar; en edición, el campo. */
+  const fila = (k: string, label: string, icon: any, valor: any, input: React.ReactNode, last = false) => (
+    <FilaDato
+      key={k}
+      label={label}
+      icon={icon}
+      valor={valor}
+      last={last}
+      editando={campo === k}
+      busy={save.busy}
+      onEditar={() => setCampo(k)}
+      onCancelar={cancelarCampo}
+      onGuardar={guardarCampo}
     >
+      {input}
+    </FilaDato>
+  );
+
+  return (
+    <Screen header={<Header title="Mi perfil" />}>
       {loading ? (
         <Loading />
       ) : error ? (
@@ -179,31 +198,22 @@ export default function ProfileScreen() {
           )}
 
           <SectionTitle title="Datos personales" />
+          <T v="small" color={c.textMuted} style={{ marginBottom: space.sm }}>Tocá «Editar» al lado de cada dato para cambiarlo.</T>
           <Card>
-            {edit ? (
-              <>
-                {save.formError && !Object.keys(save.fieldErrors).length && <Banner message={save.formError.message} />}
-                <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
-                  <Input style={{ flex: 1 }} label="Nombre" value={f.nombre} onChangeText={set('nombre')} error={save.fieldErrors.nombre} />
-                  <Input style={{ flex: 1 }} label="Apellido" value={f.apellido} onChangeText={set('apellido')} error={save.fieldErrors.apellido} />
-                </Row>
-                <Input label="Teléfono" icon="phone-outline" value={f.telefono} onChangeText={set('telefono')} keyboardType="phone-pad" error={save.fieldErrors.telefono} />
-                <Input label="Fecha de nacimiento" icon="cake-variant-outline" value={f.fecha_nacimiento} onChangeText={set('fecha_nacimiento')} placeholder="AAAA-MM-DD" error={save.fieldErrors.fecha_nacimiento} />
-                <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
-                  <Input style={{ flex: 1 }} label="Altura (cm)" keyboardType="numeric" value={f.altura_cm} onChangeText={set('altura_cm')} error={save.fieldErrors.altura_cm} />
-                  <Input style={{ flex: 1 }} label="Peso (kg)" keyboardType="numeric" value={f.peso_kg} onChangeText={set('peso_kg')} error={save.fieldErrors.peso_kg} />
-                </Row>
-                <Input label="Objetivo" icon="target" value={f.objetivo} onChangeText={set('objetivo')} error={save.fieldErrors.objetivo} />
-              </>
-            ) : (
-              <>
-                <Field icon="phone-outline" label="Teléfono" value={p.telefono} />
-                <Field icon="cake-variant-outline" label="Nacimiento" value={p.fecha_nacimiento ? fDate(p.fecha_nacimiento) + ' ' + p.fecha_nacimiento.slice(0, 4) : null} />
-                <Field icon="human-male-height" label="Altura" value={p.altura_cm ? `${p.altura_cm} cm` : null} />
-                <Field icon="scale-bathroom" label="Peso" value={p.peso_kg ? `${p.peso_kg} kg` : null} />
-                <Field icon="target" label="Objetivo" value={p.objetivo} last />
-              </>
-            )}
+            {fila('nombre', 'Nombre', 'account-outline', p.nombre,
+              <Input label="Nombre" value={f.nombre} onChangeText={set('nombre')} error={save.fieldErrors.nombre} />)}
+            {fila('apellido', 'Apellido', 'account-outline', p.apellido,
+              <Input label="Apellido" value={f.apellido} onChangeText={set('apellido')} error={save.fieldErrors.apellido} />)}
+            {fila('telefono', 'Teléfono', 'phone-outline', p.telefono,
+              <Input label="Teléfono" icon="phone-outline" value={f.telefono} onChangeText={set('telefono')} keyboardType="phone-pad" error={save.fieldErrors.telefono} />)}
+            {fila('fecha_nacimiento', 'Nacimiento', 'cake-variant-outline', p.fecha_nacimiento ? fDate(p.fecha_nacimiento) + ' ' + p.fecha_nacimiento.slice(0, 4) : null,
+              <Input label="Fecha de nacimiento" icon="cake-variant-outline" value={f.fecha_nacimiento} onChangeText={set('fecha_nacimiento')} placeholder="AAAA-MM-DD" error={save.fieldErrors.fecha_nacimiento} />)}
+            {fila('altura_cm', 'Altura', 'human-male-height', p.altura_cm ? `${p.altura_cm} cm` : null,
+              <Input label="Altura (cm)" keyboardType="numeric" value={f.altura_cm} onChangeText={set('altura_cm')} error={save.fieldErrors.altura_cm} />)}
+            {fila('peso_kg', 'Peso', 'scale-bathroom', p.peso_kg ? `${p.peso_kg} kg` : null,
+              <Input label="Peso (kg)" keyboardType="numeric" value={f.peso_kg} onChangeText={set('peso_kg')} error={save.fieldErrors.peso_kg} />)}
+            {fila('objetivo', 'Objetivo', 'target', p.objetivo,
+              <Input label="Objetivo" icon="target" value={f.objetivo} onChangeText={set('objetivo')} error={save.fieldErrors.objetivo} />, true)}
           </Card>
 
           <SectionTitle title="Apariencia" />
@@ -235,14 +245,47 @@ export default function ProfileScreen() {
   );
 }
 
-/** Fila de un dato del perfil (ícono, nombre y valor). */
-function Field({ icon, label, value, last }: FieldProps) {
+/** Props de una fila de dato editable. */
+export interface FilaDatoProps {
+  icon: any;
+  label: string;
+  valor: any;
+  last?: boolean;
+  editando: boolean;
+  busy: boolean;
+  onEditar: () => void;
+  onCancelar: () => void;
+  onGuardar: () => void;
+  children: React.ReactNode;
+}
+
+/**
+ * Fila de un dato del perfil. En modo lectura muestra ícono, nombre, valor y el botón "Editar".
+ * En modo edición muestra el campo con los botones Cancelar y Guardar, solo para ese dato.
+ */
+function FilaDato({ icon, label, valor, last, editando, busy, onEditar, onCancelar, onGuardar, children }: FilaDatoProps) {
   const { colors: c } = useTheme();
+  const borde = { borderBottomWidth: last ? 0 : 1, borderBottomColor: c.border };
+  if (editando) {
+    return (
+      <View style={[{ paddingVertical: space.sm }, borde]}>
+        {children}
+        <Row gap={space.sm} style={{ marginTop: space.sm }}>
+          <Button title="Cancelar" variant="outline" style={{ flex: 1 }} onPress={onCancelar} />
+          <Button title="Guardar" icon="content-save" style={{ flex: 1 }} loading={busy} onPress={onGuardar} />
+        </Row>
+      </View>
+    );
+  }
   return (
-    <Row style={{ paddingVertical: space.sm, borderBottomWidth: last ? 0 : 1, borderBottomColor: c.border }}>
+    <Row style={[{ paddingVertical: space.sm }, borde]}>
       <Icon name={icon} size={20} color={c.textMuted} />
       <T v="small" color={c.textMuted} style={{ width: 90 }}>{label}</T>
-      <T v="body" style={{ flex: 1 }} color={value ? c.text : c.textSoft}>{value || 'Sin cargar'}</T>
+      <T v="body" style={{ flex: 1 }} color={valor ? c.text : c.textSoft}>{valor || 'Sin cargar'}</T>
+      <Pressable onPress={onEditar} accessibilityRole="button" accessibilityLabel={`Editar ${label}`} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: space.sm }}>
+        <Icon name="pencil-outline" size={16} color={c.primary} />
+        <T v="small" color={c.primary} style={{ fontWeight: '700' }}>Editar</T>
+      </Pressable>
     </Row>
   );
 }
