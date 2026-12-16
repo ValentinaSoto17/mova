@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useFeedback } from '../../context/FeedbackContext';
 import { useApi } from '../../hooks/useApi';
+import { useTiempoReal } from '../../hooks/useTiempoReal';
 import { api } from '../../api/client';
 import { Header, Screen, HeaderAction } from '../../components/Screen';
 import { Badge, Banner, Button, Card, ErrorState, Icon, Loading, Row, SectionTitle, T } from '../../components/ui';
@@ -48,6 +49,7 @@ export default function StudentHome({ navigation }: StudentHomeProps) {
   const { toast } = useFeedback();
   const sum = useApi('/progress/summary');
   const rut = useApi('/routines/list');
+  useTiempoReal(['asistencias'], () => sum.reload('poll'));
   const s = sum.data;
 
   const checkin = async () => {

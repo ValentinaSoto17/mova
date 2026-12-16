@@ -29,16 +29,29 @@ export default function UserDetail({ route, navigation }: UserDetailProps) {
   const isAdmin = me.rol === 'Administrador';
   const [blockModal, setBlockModal] = useState(false);
   const [reasons, setReasons] = useState<any[]>([]);
+  const [reasonsLoading, setReasonsLoading] = useState(false);
+  const [reasonsError, setReasonsError] = useState<any>(null);
   const [motivo, setMotivo] = useState<any>(null);
   const [detalle, setDetalle] = useState('');
   const [payModal, setPayModal] = useState(false);
   const [plans, setPlans] = useState<any[]>([]);
+  const [plansLoading, setPlansLoading] = useState(false);
+  const [plansError, setPlansError] = useState<any>(null);
 
   const openBlock = async () => {
     setMotivo(null);
     setDetalle('');
     setBlockModal(true);
-    if (!reasons.length) setReasons(await api('/users/block-reasons').catch(() => []));
+    if (reasons.length) return;
+    setReasonsLoading(true);
+    setReasonsError(null);
+    try {
+      setReasons(await api('/users/block-reasons'));
+    } catch (e) {
+      setReasonsError(e);
+    } finally {
+      setReasonsLoading(false);
+    }
   };
 
   const doBlock = async () => {
@@ -99,7 +112,16 @@ export default function UserDetail({ route, navigation }: UserDetailProps) {
 
   const openPay = async () => {
     setPayModal(true);
-    if (!plans.length) setPlans(await api('/admin/memberships', { accion: 'planes' }).catch(() => []));
+    if (plans.length) return;
+    setPlansLoading(true);
+    setPlansError(null);
+    try {
+      setPlans(await api('/admin/memberships', { accion: 'planes' }));
+    } catch (e) {
+      setPlansError(e);
+    } finally {
+      setPlansLoading(false);
+    }
   };
   const pay = async (plan) => {
     if (!(await confirm({ title: `¿Registrar pago del plan ${plan.nombre}?`, message: `$${Number(plan.precio).toLocaleString('es-AR')} · ${plan.duracion_dias} días`, confirmText: 'Registrar pago', icon: 'cash-check' }))) return;
@@ -247,7 +269,7 @@ export default function UserDetail({ route, navigation }: UserDetailProps) {
           <Pressable style={[styles.sheet, { backgroundColor: c.surface }]} onPress={() => {}}>
             <T v="h2">Bloquear cuenta</T>
             <T v="small" color={c.textMuted} style={{ marginBottom: space.lg }}>El usuario verá el motivo y las instrucciones para regularizar.</T>
-            {reasons.map((r) => (
+            {reasonsLoading ? <Loading /> : reasonsError ? <ErrorState error={reasonsError} onRetry={openBlock} /> : reasons.map((r) => (
               <Pressable key={r.id_motivo} onPress={() => setMotivo(r.id_motivo)} style={[styles.reason, { borderColor: motivo === r.id_motivo ? c.primary : c.border, backgroundColor: motivo === r.id_motivo ? c.primarySoft : c.surface }]}>
                 <Icon name={motivo === r.id_motivo ? 'radiobox-marked' : 'radiobox-blank'} size={22} color={c.primary} />
                 <View style={{ flex: 1 }}>
@@ -267,7 +289,7 @@ export default function UserDetail({ route, navigation }: UserDetailProps) {
         <Pressable style={[styles.backdrop, { backgroundColor: c.overlay }]} onPress={() => setPayModal(false)}>
           <Pressable style={[styles.sheet, { backgroundColor: c.surface }]} onPress={() => {}}>
             <T v="h2" style={{ marginBottom: space.lg }}>Registrar pago</T>
-            {plans.map((p) => (
+            {plansLoading ? <Loading /> : plansError ? <ErrorState error={plansError} onRetry={openPay} /> : plans.map((p) => (
               <ListItem key={p.id_plan} onPress={() => pay(p)} title={`Plan ${p.nombre}`} subtitle={`${p.duracion_dias} días`} right={<T v="h3">${Number(p.precio).toLocaleString('es-AR')}</T>} />
             ))}
             <Button title="Cancelar" variant="ghost" onPress={() => setPayModal(false)} />

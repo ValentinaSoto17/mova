@@ -1,67 +1,52 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useFeedback } from '../../context/FeedbackContext';
 import { useApi, useAction } from '../../hooks/useApi';
+import { useTiempoReal } from '../../hooks/useTiempoReal';
 import { Header, Screen } from '../../components/Screen';
-import { Badge, Button, Card, ErrorState, Icon, IconButton, Loading, Pill, Row, T } from '../../components/ui';
+import { Badge, Button, Card, ErrorState, Icon, Loading, Row, T } from '../../components/ui';
 import ExerciseArt from '../../components/ExerciseArt';
+import { groupIcon } from '../../theme/colors';
 import { space } from '../../theme/tokens';
 
-export interface RoutineDetailProps {
+export interface ExerciseDetailProps {
   route?: any;
   navigation?: any;
 }
 
-export default function RoutineDetail({ route, navigation }: RoutineDetailProps) {
-  const { id_rutina, start } = route.params;
+export default function ExerciseDetail({ route, navigation }: ExerciseDetailProps) {
+  const { id_ejercicio } = route.params;
   const { user } = useAuth();
   const { colors: c } = useTheme();
   const { confirm, toast } = useFeedback();
-  const { data: r, error, loading, reload } = useApi('/routines/detail', { id_rutina });
-  const { run } = useAction();
-  const isStudent = user.rol === 'Alumno';
-  const canEdit = !isStudent && r && (user.rol === 'Administrador' || r.id_entrenador === user.id_usuario);
-
-  useEffect(() => {
-    if (start && r?.asignacion) navigation.replace('Workout', { routine: r });
-  }, [start, r]);
+  const { data: e, error, loading, reload } = useApi('/exercises/detail', { id_ejercicio });
+  // Cambios del ejercicio (nombre, descripción, etc.) al instante
+  useTiempoReal(['ejercicios'], () => reload('poll'));
+  const { run, busy } = useAction();
+  const canEdit = e && (user.rol === 'Administrador' || (user.rol === 'Entrenador' && e.creado_por === user.id_usuario));
 
   const remove = async () => {
-    const yes = await confirm({
-      title: '¿Eliminar rutina?',
-      message: `"${r.nombre_rutina}" se dará de baja${r.asignaciones_activas ? ` y se quitará a ${r.asignaciones_activas} alumno(s)` : ''}. El historial se conserva.`,
-      confirmText: 'Eliminar',
-      danger: true,
-    });
+    const yes = await confirm({ title: '¿Eliminar ejercicio?', message: `"${e.nombre}" dejará de estar en el catálogo. Esta acción no se puede deshacer desde la app.`, confirmText: 'Eliminar', danger: true });
     if (!yes) return;
     try {
-      await run('/routines/manage', { accion: 'eliminar', id_rutina, confirmacion: true });
-      toast('Rutina eliminada');
+      await run('/exercises/manage', { accion: 'eliminar', id_ejercicio, confirmacion: true });
+      toast('Ejercicio eliminado');
       navigation.goBack();
-    } catch (e) {
-      toast(e.message, 'error');
+    } catch (err) {
+      toast(err.message, 'error');
     }
   };
 
   return (
     <Screen
-      header={
-        <Header
-          back
-          title={r?.nombre_rutina || 'Rutina'}
-          subtitle={r ? `por ${r.entrenador}` : ''}
-          right={canEdit ? <IconButton icon="pencil" label="Editar" onPress={() => navigation.navigate('RoutineForm', { routine: r })} /> : null}
-        />
-      }
+      header={<Header back title={e?.nombre || 'Ejercicio'} subtitle={e?.categoria} />}
       footer={
-        r && isStudent ? (
-          <Button title="Empezar entrenamiento" icon="play" onPress={() => navigation.navigate('Workout', { routine: r })} />
-        ) : r && !isStudent ? (
+        canEdit ? (
           <Row>
-            <Button title="Asignar" icon="account-plus" onPress={() => navigation.navigate('AssignRoutine', { routine: r })} style={{ flex: 1 }} />
-            {canEdit && <Button title="Eliminar" icon="delete-outline" variant="outline" onPress={remove} style={{ flex: 1 }} />}
+            <Button title="Editar" icon="pencil" style={{ flex: 1 }} onPress={() => navigation.navigate('ExerciseForm', { exercise: e })} />
+            <Button title="Eliminar" icon="delete-outline" variant="outline" style={{ flex: 1 }} onPress={remove} loading={busy} />
           </Row>
         ) : null
       }
@@ -72,36 +57,31 @@ export default function RoutineDetail({ route, navigation }: RoutineDetailProps)
         <ErrorState error={error} onRetry={reload} />
       ) : (
         <>
-          <Card style={{ marginBottom: space.lg }}>
-            {!!r.descripcion && <T v="body" color={c.textMuted}>{r.descripcion}</T>}
-            <Row style={{ marginTop: space.md, flexWrap: 'wrap' }} gap={space.lg}>
-              <Pill icon="format-list-numbered" text={`${r.ejercicios.length} ejercicios`} />
-              <Pill icon="clock-outline" text={`${r.duracion_estimada_min} min aprox.`} />
-              {!!r.categorias && <Pill icon="tag-outline" text={r.categorias} />}
-            </Row>
+          <ExerciseArt url={e.fotografia_url} categoria={e.categoria} size="100%" height={220} radius={22} iconScale={0.4} />
+          <T v="display" style={{ marginTop: space.lg }}>{e.nombre}</T>
+          <Row gap={space.sm} style={{ flexWrap: 'wrap', marginTop: space.sm }}>
+            <Badge label={e.categoria} kind="primary" icon="tag" />
+            <Badge label={e.grupo_muscular} kind="info" icon={groupIcon[e.grupo_muscular] || 'human'} />
+            <Badge label={e.dificultad} kind={e.dificultad === 'Avanzado' ? 'danger' : e.dificultad === 'Intermedio' ? 'warning' : 'success'} icon="signal-cellular-2" />
+          </Row>
+          <Card style={{ marginTop: space.lg }}>
+            <T v="caption" color={c.textMuted}>Descripción</T>
+            <T v="body" style={{ marginTop: 6 }}>{e.descripcion}</T>
           </Card>
-          {r.ejercicios.map((e, i) => (
-            <Card key={e.id_detalle} style={{ marginBottom: space.sm }} padded={false} onPress={() => navigation.navigate('ExerciseDetail', { id_ejercicio: e.id_ejercicio })}>
-              <Row style={{ padding: space.md }}>
-                <View>
-                  <ExerciseArt url={e.fotografia_url} categoria={e.categoria} size={64} />
-                  <View style={{ position: 'absolute', top: -6, left: -6, width: 24, height: 24, borderRadius: 12, backgroundColor: c.text, alignItems: 'center', justifyContent: 'center' }}>
-                    <T v="small" color={c.bg} style={{ fontSize: 11 }}>{i + 1}</T>
-                  </View>
-                </View>
-                <View style={{ flex: 1, gap: 4 }}>
-                  <T v="h3">{e.nombre}</T>
-                  <T v="small" color={c.textMuted}>{e.grupo_muscular} · {e.dificultad}</T>
-                  <Row gap={6} style={{ flexWrap: 'wrap', marginTop: 2 }}>
-                    <Badge label={`${e.series} × ${e.repeticiones}`} kind="primary" icon="repeat" />
-                    {e.peso_sugerido_kg != null && <Badge label={`${e.peso_sugerido_kg} kg`} kind="warning" icon="weight-kilogram" />}
-                    <Badge label={`${e.descanso_segundos}s descanso`} kind="muted" icon="timer-sand" />
-                  </Row>
-                </View>
-                <Icon name="chevron-right" size={22} color={c.textSoft} />
+          {!!e.recomendacion && (
+            <Card style={{ marginTop: space.md, backgroundColor: c.goldSoft, borderColor: c.gold + '44' }}>
+              <Row gap={8}>
+                <Icon name="lightbulb-on" size={20} color={c.gold} />
+                <T v="caption" color={c.text}>Recomendación de ejecución</T>
               </Row>
+              <T v="body" style={{ marginTop: 6 }}>{e.recomendacion}</T>
             </Card>
-          ))}
+          )}
+          {!!e.autor && (
+            <View style={{ marginTop: space.lg }}>
+              <T v="small" color={c.textSoft}>Cargado por {e.autor}</T>
+            </View>
+          )}
         </>
       )}
     </Screen>

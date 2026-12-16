@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useApi } from '../../hooks/useApi';
+import { useTiempoReal } from '../../hooks/useTiempoReal';
 import { Header, Screen } from '../../components/Screen';
 import { Badge, Card, Empty, ErrorState, Icon, Loading, Row, SectionTitle, Segmented, StatTile, T } from '../../components/ui';
 import { BarChart, LineChart } from '../../components/Charts';
@@ -27,6 +28,7 @@ export default function ProgressScreen({ route }: ProgressScreenProps) {
   const { colors: c } = useTheme();
   const [metric, setMetric] = useState('minutos');
   const { data, error, loading, refreshing, refresh, reload } = useApi('/progress/history', idAlumno ? { id_alumno: idAlumno } : {});
+  useTiempoReal(['asistencias'], () => reload('poll'));
 
   const weeks = data?.semanal || [];
   const labels = weeks.map((w) => fDate(w.semana));

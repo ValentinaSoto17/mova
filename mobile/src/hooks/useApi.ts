@@ -20,10 +20,16 @@ export function useApi(path, body = {}, { auto = true } = {}) {
   const first = useRef(true);
   // Evita que las actualizaciones automáticas se acumulen si el servidor tarda (por ejemplo, Render despertando)
   const pendiente = useRef(false);
+  // Si llega un aviso mientras se está pidiendo algo, se vuelve a pedir al terminar (no se pierde el cambio)
+  const repetir = useRef(false);
+  const cargarRef = useRef<any>(null);
 
   const load = useCallback(
     async (mode: 'load' | 'refresh' | 'poll' = 'load') => {
-      if (mode === 'poll' && pendiente.current) return null;
+      if (mode === 'poll' && pendiente.current) {
+        repetir.current = true;
+        return null;
+      }
       pendiente.current = true;
       if (mode === 'refresh') setRefreshing(true);
       else if (first.current) setLoading(true);
@@ -41,10 +47,16 @@ export function useApi(path, body = {}, { auto = true } = {}) {
         pendiente.current = false;
         setLoading(false);
         setRefreshing(false);
+        if (repetir.current) {
+          repetir.current = false;
+          setTimeout(() => cargarRef.current && cargarRef.current('poll'), 0);
+        }
       }
     },
     [path, key]
   );
+
+  cargarRef.current = load;
 
   useFocusEffect(
     useCallback(() => {

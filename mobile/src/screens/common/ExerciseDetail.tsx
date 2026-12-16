@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useFeedback } from '../../context/FeedbackContext';
 import { useApi, useAction } from '../../hooks/useApi';
+import { useTiempoReal } from '../../hooks/useTiempoReal';
 import { Header, Screen } from '../../components/Screen';
 import { Badge, Button, Card, ErrorState, Icon, Loading, Row, T } from '../../components/ui';
 import ExerciseArt from '../../components/ExerciseArt';
@@ -21,6 +22,8 @@ export default function ExerciseDetail({ route, navigation }: ExerciseDetailProp
   const { colors: c } = useTheme();
   const { confirm, toast } = useFeedback();
   const { data: e, error, loading, reload } = useApi('/exercises/detail', { id_ejercicio });
+  // Cambios del ejercicio (nombre, descripción, etc.) al instante
+  useTiempoReal(['ejercicios'], () => reload('poll'));
   const { run, busy } = useAction();
   const canEdit = e && (user.rol === 'Administrador' || (user.rol === 'Entrenador' && e.creado_por === user.id_usuario));
 

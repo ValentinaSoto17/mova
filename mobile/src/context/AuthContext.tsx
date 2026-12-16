@@ -7,6 +7,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { api, publicApi, tokens, setSessionLostHandler, refreshAccess } from '../api/client';
 import { scheduleReminders, clearReminders } from '../utils/reminders';
 import { secure } from '../api/storage';
+import { desconectarTiempoReal } from '../realtime/socket';
 
 /** Datos (props) que recibe AuthProvider. */
 export interface AuthProviderProps {
@@ -38,6 +39,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     const refreshToken = await tokens.getRefresh();
     publicApi('/auth/logout', { refreshToken }).catch(() => {});
     await tokens.clear();
+    desconectarTiempoReal();
     clearReminders().catch(() => {});
     setUser(null);
     setStatus('guest');
@@ -90,6 +92,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     setSessionLostHandler(async (err) => {
       if (err?.code === 'ACCOUNT_BLOCKED') setBlocked(err.block || { motivo: 'Cuenta bloqueada' });
       await tokens.clear();
+      desconectarTiempoReal();
       setUser(null);
       setStatus('guest');
     });

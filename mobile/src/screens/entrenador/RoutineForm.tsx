@@ -3,6 +3,7 @@ import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useFeedback } from '../../context/FeedbackContext';
 import { useApi, useAction } from '../../hooks/useApi';
+import { useTiempoReal } from '../../hooks/useTiempoReal';
 import { Header, Screen } from '../../components/Screen';
 import { Banner, Button, Card, Chip, Icon, IconButton, Input, ListItem, Loading, Row, SectionTitle, T } from '../../components/ui';
 import ExerciseArt from '../../components/ExerciseArt';
@@ -19,6 +20,7 @@ export default function RoutineForm({ route, navigation }: RoutineFormProps) {
   const { colors: c } = useTheme();
   const { toast, confirm } = useFeedback();
   const catalog = useApi('/exercises/list');
+  useTiempoReal(['ejercicios'], () => catalog.reload('poll'));
   const { run, busy, fieldErrors, formError } = useAction();
   const [f, setF] = useState({
     nombre_rutina: editing?.nombre_rutina || '',

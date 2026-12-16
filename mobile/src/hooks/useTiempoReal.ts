@@ -4,7 +4,8 @@
  * Uso: useTiempoReal(['ejercicios'], () => reload('poll'));
  */
 import { useEffect, useRef } from 'react';
-import { Socket } from 'socket.io-client';
+import { AppState } from 'react-native';
+import type { Socket } from 'socket.io-client';
 import { conectarTiempoReal } from '../realtime/socket';
 
 export function useTiempoReal(eventos: string[], alCambiar: () => void) {
@@ -18,6 +19,12 @@ export function useTiempoReal(eventos: string[], alCambiar: () => void) {
     let activo = true;
     let sock: Socket | null = null;
     const handler = () => cb.current();
+    const appState = { current: AppState.currentState };
+    const stateSubscription = AppState.addEventListener('change', (nextState) => {
+      const estabaInactiva = appState.current !== 'active';
+      appState.current = nextState;
+      if (estabaInactiva && nextState === 'active') handler();
+    });
     conectarTiempoReal().then((s) => {
       if (!activo || !s) return;
       sock = s;
@@ -27,6 +34,7 @@ export function useTiempoReal(eventos: string[], alCambiar: () => void) {
     });
     return () => {
       activo = false;
+      stateSubscription.remove();
       if (sock) {
         lista.forEach((e) => sock!.off(e, handler));
         sock.off('connect', handler);

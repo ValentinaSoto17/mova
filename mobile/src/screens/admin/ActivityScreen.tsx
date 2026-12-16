@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useApi } from '../../hooks/useApi';
+import { useTiempoReal } from '../../hooks/useTiempoReal';
 import { Header, Screen, HeaderAction } from '../../components/Screen';
 import { Avatar, Badge, Button, Empty, ErrorState, ListItem, Loading, Segmented, T } from '../../components/ui';
 import { RoutinesList } from '../entrenador/RoutinesManage';
@@ -17,6 +18,7 @@ export default function ActivityScreen({ navigation }: ActivityScreenProps) {
   const { colors: c } = useTheme();
   const [tab, setTab] = useState('asignaciones');
   const asg = useApi('/routines/assignments');
+  useTiempoReal(['asistencias'], () => asg.reload('poll'));
 
   return (
     <Screen
