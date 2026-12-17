@@ -42,10 +42,11 @@ export function Header({ title, subtitle, back, right }: HeaderProps) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const pad = width >= 900 ? space.xxl : space.lg;
+  const irInicio = () => nav.navigate('App', { screen: 'Main', params: { screen: 'Inicio' } });
   return (
     <View style={[styles.header, { paddingTop: insets.top + space.sm, backgroundColor: c.mode === 'dark' ? 'rgba(13,12,23,0.72)' : 'rgba(246,245,251,0.78)', borderBottomColor: c.border }]}>
       <View style={[styles.headerInner, { paddingHorizontal: pad }]}>
-        {back && <IconButton icon="arrow-left" label="Volver" onPress={() => nav.goBack()} />}
+        {back && <IconButton icon="arrow-left" label="Volver al inicio" onPress={irInicio} />}
         <MenuYLogo inSubpage={!!back} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text numberOfLines={1} style={{ fontFamily: font.extrabold, fontSize: 21, color: c.text, letterSpacing: -0.3 }}>
@@ -66,29 +67,20 @@ export function Header({ title, subtitle, back, right }: HeaderProps) {
 /**
  * Botón de menú (hamburguesa) con el logo de MOVA al lado.
  * - En las secciones principales, la hamburguesa abre el menú desplegable.
- * - En las pantallas internas no aparece la hamburguesa (sí la flecha para volver).
- * - El logo siempre lleva al Inicio.
+ * - En las pantallas internas no aparece la hamburguesa (la flecha de volver ocupa su lugar).
+ * - El logo es solo una imagen fija: no es un botón.
  */
 function MenuYLogo({ inSubpage }: { inSubpage: boolean }) {
   const { colors: c } = useTheme();
   const nav = useNavigation<any>();
-  const irInicio = () => nav.navigate('App', { screen: 'Main', params: { screen: 'Inicio' } });
   return (
     <View style={styles.menuLogo}>
       {!inSubpage && (
         <IconButton icon="menu" label="Abrir el menú" size={26} onPress={() => nav.dispatch(DrawerActions.openDrawer())} />
       )}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Ir al inicio"
-        onPress={irInicio}
-        style={({ pressed, hovered }: any) => [
-          styles.logoBox,
-          { backgroundColor: hovered ? c.primarySoft : c.surfaceAlt, transform: [{ scale: pressed ? 0.94 : 1 }] },
-        ]}
-      >
+      <View style={[styles.logoBox, { backgroundColor: c.surfaceAlt }]}>
         <LogoMark size={34} />
-      </Pressable>
+      </View>
     </View>
   );
 }
