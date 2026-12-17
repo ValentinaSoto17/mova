@@ -1,6 +1,8 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { DrawerContentScrollView } from '@react-navigation/drawer';
+import { useEffect } from 'react';
+import { useApi } from '../hooks/useApi';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
@@ -30,6 +32,14 @@ export default function DrawerContent({ state, descriptors, navigation }: Drawer
   const { confirm, toast } = useFeedback();
   const insets = useSafeAreaInsets();
   const rb = ROLE_BADGE[user?.rol] || ROLE_BADGE.Alumno;
+  // Cantidad de avisos sin leer (la misma que muestra la campanita de la pantalla principal)
+  const resumen = useApi('/progress/summary');
+  const avisos = resumen.data?.notificaciones_sin_leer || 0;
+  // Se actualiza cada vez que se abre el menú
+  useEffect(() => {
+    const quitar = navigation?.addListener?.('drawerOpen', () => resumen.reload('poll'));
+    return quitar;
+  }, [navigation]);
 
   const onLogout = async () => {
     const okLogout = await confirm({ title: '¿Cerrar sesión?', message: 'Vas a tener que volver a ingresar con tu cuenta.', confirmText: 'Cerrar sesión', icon: 'logout' });
@@ -72,6 +82,11 @@ export default function DrawerContent({ state, descriptors, navigation }: Drawer
               >
                 <Icon name={options.drawerIconName} size={22} color={focused ? c.primary : c.textMuted} />
                 <Text style={[styles.itemText, { color: focused ? c.primary : c.text }]}>{options.title}</Text>
+                {route.name === 'Notificaciones' && avisos > 0 && (
+                  <View style={[styles.contador, { backgroundColor: c.danger }]}>
+                    <Text style={styles.contadorTexto}>{avisos > 9 ? '9+' : avisos}</Text>
+                  </View>
+                )}
               </Pressable>
             );
           })}
@@ -106,5 +121,7 @@ const styles = StyleSheet.create({
   email: { color: 'rgba(255,255,255,0.8)', fontFamily: font.medium, fontSize: 12.5 },
   item: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 12, paddingHorizontal: space.md, borderRadius: radius.md },
   itemText: { fontFamily: font.bold, fontSize: 15 },
+  contador: { marginLeft: 'auto', minWidth: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  contadorTexto: { color: '#fff', fontFamily: font.extrabold, fontSize: 12 },
   foot: { borderTopWidth: StyleSheet.hairlineWidth, padding: space.lg },
 });

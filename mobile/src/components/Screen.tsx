@@ -43,10 +43,12 @@ export function Header({ title, subtitle, back, right }: HeaderProps) {
   const { width } = useWindowDimensions();
   const pad = width >= 900 ? space.xxl : space.lg;
   const irInicio = () => nav.navigate('App', { screen: 'Main', params: { screen: 'Inicio' } });
+  // Vuelve a la pantalla donde estaba el usuario; solo si no hay anterior, va al inicio
+  const volver = () => (nav.canGoBack() ? nav.goBack() : irInicio());
   return (
     <View style={[styles.header, { paddingTop: insets.top + space.sm, backgroundColor: c.mode === 'dark' ? 'rgba(13,12,23,0.72)' : 'rgba(246,245,251,0.78)', borderBottomColor: c.border }]}>
       <View style={[styles.headerInner, { paddingHorizontal: pad }]}>
-        {back && <IconButton icon="arrow-left" label="Volver al inicio" onPress={irInicio} />}
+        {back && <IconButton icon="arrow-left" label="Volver" onPress={volver} />}
         <MenuYLogo inSubpage={!!back} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text numberOfLines={1} style={{ fontFamily: font.extrabold, fontSize: 21, color: c.text, letterSpacing: -0.3 }}>

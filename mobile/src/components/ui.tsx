@@ -301,7 +301,7 @@ export function Badge({ label, kind = 'primary', icon }: BadgeProps) {
 export function Avatar({ name = '', url, size = 44, color }: AvatarProps) {
   const { colors: c } = useTheme();
   const initials = name.split(' ').filter(Boolean).slice(0, 2).map((s) => s[0]).join('').toUpperCase();
-  if (url) return <Image source={{ uri: url }} style={{ width: size, height: size, borderRadius: size / 2 }} />;
+  if (url) return <Image source={{ uri: url }} resizeMode="cover" style={{ width: size, height: size, borderRadius: size / 2 }} />;
   return (
     <LinearGradient
       colors={color ? [color, color] : [c.heroFrom, c.heroTo]}

@@ -78,7 +78,7 @@ export default function ProfileScreen() {
   };
 
   /**
-   * Cambia la foto de perfil: el usuario elige una imagen, se recorta cuadrada, se reduce a 512 px
+   * Cambia la foto de perfil: el usuario elige una imagen, se recorta cuadrada, se reduce a 768 px
    * y se comprime en JPEG (buena calidad y poco peso). Se guarda como texto (data URI) en el perfil.
    */
   const cambiarFoto = async () => {
@@ -90,8 +90,8 @@ export default function ProfileScreen() {
       }
       const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 1 });
       if (res.canceled || !res.assets?.[0]) return;
-      const img = await ImageManipulator.manipulateAsync(res.assets[0].uri, [{ resize: { width: 512 } }], {
-        compress: 0.85,
+      const img = await ImageManipulator.manipulateAsync(res.assets[0].uri, [{ resize: { width: 768 } }], {
+        compress: 0.9,
         format: ImageManipulator.SaveFormat.JPEG,
         base64: true,
       });
@@ -157,7 +157,7 @@ export default function ProfileScreen() {
         <>
           <Card style={{ alignItems: 'center', paddingVertical: space.xl }}>
             <Pressable onPress={cambiarFoto} accessibilityRole="button" accessibilityLabel="Cambiar foto de perfil" style={{ alignItems: 'center' }}>
-              <Avatar name={fullName(p)} url={p.avatar_url} size={84} />
+              <Avatar name={fullName(p)} url={p.avatar_url} size={112} />
               <T v="small" color={c.primary} style={{ marginTop: 6, fontWeight: '700' }}>Cambiar foto</T>
             </Pressable>
             <T v="h1" style={{ marginTop: space.md, textAlign: 'center' }}>{fullName(p)}</T>
