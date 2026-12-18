@@ -3,6 +3,12 @@ const { ok, errors } = require('../utils/http');
 const { z, parse, rules } = require('../utils/validate');
 const { notify } = require('../services/accounts');
 
+// Categorías de entrenamiento en casa que no se muestran (misma lista que mobile/src/utils/gimnasio.ts)
+const CATEGORIAS_OCULTAS = "'Calistenia', 'Rehabilitación'";
+
+// Una rutina queda fuera si todos sus ejercicios son de categorías ocultas
+const visibleEnGimnasio = (r) => r.cantidad_ejercicios === 0 || !!r.categorias;
+
 const ROUTINE_SELECT = `
   SELECT r.id_rutina, r.nombre_rutina, r.descripcion, r.duracion_estimada_min, r.id_entrenador, r.created_at,
          CONCAT(u.nombre, ' ', u.apellido) AS entrenador,
@@ -10,7 +16,7 @@ const ROUTINE_SELECT = `
          (SELECT COUNT(*) FROM assignments a WHERE a.id_rutina = r.id_rutina AND a.estado = 'activa') AS asignaciones_activas,
          (SELECT GROUP_CONCAT(DISTINCT c.nombre_categoria ORDER BY c.id_categoria SEPARATOR ', ')
             FROM routine_exercises re JOIN exercises e ON e.id_ejercicio = re.id_ejercicio
-            JOIN categories c ON c.id_categoria = e.id_categoria WHERE re.id_rutina = r.id_rutina) AS categorias
+            JOIN categories c ON c.id_categoria = e.id_categoria WHERE re.id_rutina = r.id_rutina AND c.nombre_categoria NOT IN (${CATEGORIAS_OCULTAS})) AS categorias
     FROM routines r JOIN users u ON u.id_usuario = r.id_entrenador`;
 
 async function routineExercises(idRutina) {
@@ -42,7 +48,7 @@ exports.list = async (req, res) => {
               (SELECT MAX(p.fecha) FROM progress p WHERE p.id_asignacion = a.id_asignacion) AS ultima_sesion,
               (SELECT GROUP_CONCAT(DISTINCT c.nombre_categoria SEPARATOR ', ')
                  FROM routine_exercises re JOIN exercises e ON e.id_ejercicio = re.id_ejercicio
-                 JOIN categories c ON c.id_categoria = e.id_categoria WHERE re.id_rutina = r.id_rutina) AS categorias
+                 JOIN categories c ON c.id_categoria = e.id_categoria WHERE re.id_rutina = r.id_rutina AND c.nombre_categoria NOT IN (${CATEGORIAS_OCULTAS})) AS categorias
          FROM assignments a
          JOIN routines r ON r.id_rutina = a.id_rutina
          JOIN users u ON u.id_usuario = a.id_entrenador
@@ -50,14 +56,14 @@ exports.list = async (req, res) => {
         ORDER BY a.fecha_asignacion DESC`,
       [me.id_usuario]
     );
-    return ok(res, rows);
+    return ok(res, rows.filter(visibleEnGimnasio));
   }
   const { solo_mias } = parse(z.object({ solo_mias: z.boolean().optional() }), req.body);
   const rows = await query(
     `${ROUTINE_SELECT} WHERE r.activo = TRUE ${solo_mias ? 'AND r.id_entrenador = ?' : ''} ORDER BY r.created_at DESC`,
     solo_mias ? [me.id_usuario] : []
   );
-  return ok(res, rows.map((r) => ({ ...r, es_mia: r.id_entrenador === me.id_usuario })));
+  return ok(res, rows.filter(visibleEnGimnasio).map((r) => ({ ...r, es_mia: r.id_entrenador === me.id_usuario })));
 };
 
 // POST /api/routines/detail
