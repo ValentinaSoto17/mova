@@ -28,6 +28,7 @@ export default function ProgressScreen({ route }: ProgressScreenProps) {
   const { colors: c } = useTheme();
   const [metric, setMetric] = useState('minutos');
   const { data, error, loading, refreshing, refresh, reload } = useApi('/progress/history', idAlumno ? { id_alumno: idAlumno } : {});
+  // Cada asistencia nueva aparece al instante
   useTiempoReal(['asistencias'], () => reload('poll'));
 
   const weeks = data?.semanal || [];
@@ -44,7 +45,7 @@ export default function ProgressScreen({ route }: ProgressScreenProps) {
         <Loading />
       ) : error ? (
         <ErrorState error={error} onRetry={reload} />
-      ) : !data.sesiones.length ? (
+      ) : !data.sesiones.length && !data.asistencias.length ? (
         <Empty icon="chart-line" title="Todavía no hay entrenamientos" message="Cuando registres tu primer entrenamiento vas a ver acá tu evolución." />
       ) : (
         <>
@@ -112,6 +113,21 @@ export default function ProgressScreen({ route }: ProgressScreenProps) {
                 <LineChart labels={carga.puntos.map((p) => fDate(p.fecha))} series={[{ label: 'kg', color: c.success, values: carga.puntos.map((p) => Number(p.peso_kg)) }]} height={150} />
               </Card>
             </>
+          )}
+
+          <SectionTitle title="Asistencias" />
+          {data.asistencias.length ? (
+            <Card>
+              {data.asistencias.map((a, i) => (
+                <Row key={i} style={{ paddingVertical: space.sm, borderBottomWidth: i < data.asistencias.length - 1 ? 1 : 0, borderBottomColor: c.border }}>
+                  <Icon name="check-circle-outline" size={20} color={c.success} />
+                  <T v="body" style={{ flex: 1, marginLeft: space.sm }}>{fDate(a.fecha)}</T>
+                  <T v="small" color={c.textMuted}>{fTime(a.fecha)} h</T>
+                </Row>
+              ))}
+            </Card>
+          ) : (
+            <T v="small" color={c.textMuted} style={{ marginBottom: space.md }}>Todavía no registró asistencias.</T>
           )}
 
           <SectionTitle title="Historial" />

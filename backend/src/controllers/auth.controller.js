@@ -21,8 +21,9 @@ function publicUser(u) {
   const { password_hash, ...rest } = u;
   return { ...rest, email_verificado: Boolean(u.email_verificado), doble_factor: Boolean(u.doble_factor), tiene_password: Boolean(password_hash) };
 }
-
+// Devuelve un error de cuenta bloqueada con el motivo y las instrucciones.
 async function blockedError(user) {
+  // El codigo de error 403 es más apropiado que 401 (no autorizado) para cuentas bloqueadas, ya que el usuario está autenticado pero no tiene acceso.
   const b = await activeBlock(user.id_usuario);
   return new HttpError(403, 'ACCOUNT_BLOCKED', 'Tu cuenta está bloqueada', {
     block: b || { motivo: 'Cuenta bloqueada', instrucciones: 'Comunicate con la administración del gimnasio.' },
@@ -40,14 +41,18 @@ async function session(res, user) {
 /** Decide el siguiente paso luego de validar credenciales. */
 async function continueLogin(res, user) {
   if (user.estado === 'bloqueado') throw await blockedError(user);
+  // Comprueba si el  usuario todavia no verificó su email o tiene 2FA activado, y devuelve el paso correspondiente.
   if (!user.email_verificado) {
-    const extra = await codes.createAndSend(user, 'verificacion_email');
+    // Genera un código de verificación y lo envía al email del usuario. El código se guarda en la base de datos y se puede verificar con /verify-email.    const extra = await codes.createAndSend(user, 'verificacion_email');
     return ok(res, { step: 'verify_email', pendingToken: tokens.signPending(user.id_usuario, 'verify_email'), email: user.email, ...extra });
   }
+// Si el correo ya esta verificado, comprueba si tiene activada la autenticacion en dos pasos
   if (user.doble_factor) {
+    //Genera y envia un codigo adicional para combrobar la identidad del usuario.
     const extra = await codes.createAndSend(user, 'doble_factor');
     return ok(res, { step: 'two_factor', pendingToken: tokens.signPending(user.id_usuario, 'two_factor'), email: user.email, ...extra });
   }
+  // Si el usuario ya verificó su correo y no tiene 2FA, inicia la sesión completa.
   return session(res, user);
 }
 
@@ -160,6 +165,7 @@ exports.social = async (req, res) => {
       await query('UPDATE users SET email_verificado = TRUE WHERE id_usuario = ?', [user.id_usuario]);
       user.email_verificado = 1;
     }
+    // Se encarga de guardar la vinculacion entre MOVA y otro proveedor externo
     await query(
       'INSERT IGNORE INTO user_social_accounts (id_usuario, id_proveedor_auth, provider_user_id) VALUES (?, ?, ?)',
       [user.id_usuario, prov.id_proveedor_auth, profile.providerId]

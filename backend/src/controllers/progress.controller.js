@@ -102,7 +102,7 @@ exports.history = async (req, res) => {
   const { id_alumno, semanas } = parse(z.object({ id_alumno: rules.id.optional(), semanas: z.coerce.number().int().min(1).max(52).default(8) }), req.body);
   const alumnoId = await resolveStudent(req, id_alumno);
 
-  const [sesiones, semanal, totales, ejercicios] = await Promise.all([
+  const [sesiones, semanal, totales, ejercicios, asistencias] = await Promise.all([
     query(
       `SELECT p.id_progreso, p.fecha, p.duracion_min, p.frecuencia_cardiaca_prom, p.frecuencia_cardiaca_max,
               p.presion_sistolica, p.presion_diastolica, p.peso_kg, p.esfuerzo_percibido, p.calorias, p.observaciones,
@@ -131,6 +131,8 @@ exports.history = async (req, res) => {
          FROM progress p JOIN assignments a ON a.id_asignacion = p.id_asignacion WHERE a.id_alumno = ?`,
       [alumnoId]
     ),
+    // Asistencias registradas (fecha y hora de cada ingreso al gimnasio)
+    query('SELECT fecha_hora AS fecha FROM attendance WHERE id_usuario = ? ORDER BY fecha_hora DESC LIMIT 60', [alumnoId]),
     // Evolución de carga en los ejercicios con peso
     query(
       `SELECT e.id_ejercicio, e.nombre, DATE(p.fecha) AS fecha, MAX(d.peso_kg) AS peso_kg
@@ -146,7 +148,7 @@ exports.history = async (req, res) => {
     if (!cargas[r.id_ejercicio]) cargas[r.id_ejercicio] = { id_ejercicio: r.id_ejercicio, nombre: r.nombre, puntos: [] };
     cargas[r.id_ejercicio].puntos.push({ fecha: r.fecha, peso_kg: r.peso_kg });
   });
-  return ok(res, { sesiones, semanal, totales, cargas: Object.values(cargas) });
+  return ok(res, { sesiones, semanal, totales, cargas: Object.values(cargas), asistencias });
 };
 
 // POST /api/progress/detail -> un entrenamiento con sus ejercicios

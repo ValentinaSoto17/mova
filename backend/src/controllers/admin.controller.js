@@ -1,8 +1,3 @@
-/**
- * Controlador del Administrador.
- * Crear, editar y eliminar usuarios, roles, entrenadores, cuotas (membresías),
- * estadísticas del panel de Inicio y ejecución manual de las tareas automáticas.
- */
 const bcrypt = require('bcryptjs');
 const realtime = require('../realtime');
 const { query, one, transaction } = require('../config/db');
@@ -15,15 +10,19 @@ const ROLES = { Administrador: 1, Entrenador: 2, Alumno: 3 };
 
 // POST /api/admin/roles -> listar roles o cambiar el rol de un usuario
 exports.roles = async (req, res) => {
+  // Primero revisa los datos que llegan desde la solicitud.
+  // Define qué acción se quiere hacer y qué información se necesita.
   const data = parse(
     z.object({
-      accion: z.enum(['listar', 'cambiar']).default('listar'),
-      id_usuario: rules.id.optional(),
-      rol: z.enum(['Administrador', 'Entrenador', 'Alumno']).optional(),
-      confirmacion: z.boolean().optional(),
+      accion: z.enum(['listar', 'cambiar']).default('listar'), // Puede listar los roles o cambiar uno. Si no se indica, lista.
+      id_usuario: rules.id.optional(), // ID del usuario al que se le quiere cambiar el rol.
+      rol: z.enum(['Administrador', 'Entrenador', 'Alumno']).optional(), // Nuevo rol que se le quiere asignar.
+      confirmacion: z.boolean().optional(), // Confirma que realmente se quiere realizar el cambio.
     }),
     req.body
   );
+
+  // Si la acción es listar, busca todos los roles y cuenta cuántos usuarios tienen cada uno.
   if (data.accion === 'listar') {
     return ok(
       res,
@@ -33,16 +32,33 @@ exports.roles = async (req, res) => {
       )
     );
   }
+
+  // Si se quiere cambiar un rol, comprueba que se haya indicado el usuario y el nuevo rol.
   if (!data.id_usuario || !data.rol) throw errors.badRequest('Indicá el usuario y el nuevo rol');
+
+  // Antes de continuar, exige que el administrador confirme el cambio.
   if (data.confirmacion !== true) throw errors.confirmationRequired('Confirmá el cambio de rol');
+
+  // Evita que el administrador pueda cambiarse su propio rol.
   if (data.id_usuario === req.user.id_usuario) throw errors.badRequest('No podés cambiar tu propio rol');
+
+  // Busca al usuario en la base de datos para comprobar que exista.
   const target = await one('SELECT id_usuario, nombre FROM users WHERE id_usuario = ?', [data.id_usuario]);
+
+  // Si no encuentra al usuario, devuelve un error.
   if (!target) throw errors.notFound('Usuario no encontrado');
+
+  // Actualiza el rol del usuario en la tabla users.
+  // También revisa el campo id_entrenador: si el nuevo rol no es el 3, lo deja en NULL.
   await query(
     `UPDATE users SET id_rol = ?, id_entrenador = IF(? = 3, id_entrenador, NULL) WHERE id_usuario = ?`,
     [ROLES[data.rol], ROLES[data.rol], data.id_usuario]
   );
+
+  // Le envía una notificación al usuario para avisarle que su rol fue cambiado.
   await notify(data.id_usuario, 'sistema', 'Tu rol cambió', `Ahora sos ${data.rol} en MOVA. Volvé a iniciar sesión para ver tus nuevas secciones.`);
+
+  // Devuelve una respuesta indicando el usuario y el nuevo rol asignado.
   return ok(res, { id_usuario: data.id_usuario, rol: data.rol });
 };
 
@@ -147,7 +163,7 @@ exports.memberships = async (req, res) => {
       id_plan: rules.id.optional(),
     }),
     req.body
-  );
+  ); // se encarga de recibir y validar los datos de la solicitud
   if (data.accion === 'planes') return ok(res, await query('SELECT * FROM membership_plans ORDER BY duracion_dias'));
   if (data.accion === 'listar') {
     return ok(
@@ -189,13 +205,21 @@ exports.memberships = async (req, res) => {
 
 // POST /api/admin/stats -> métricas globales del gimnasio
 exports.stats = async (req, res) => {
+  // Consulta varios datos de la base de datos al mismo tiempo.
+  // Promise.all permite esperar a que todas las consultas terminen.
   const [usuarios, semana, asistencias, rutinasTop, equipos, prestamos, vencimientos, mensajes, entrenadores] = await Promise.all([
+    // Cuenta cuántos alumnos, entrenadores y administradores hay.
+    // También cuenta los usuarios activos, bloqueados y los nuevos del último mes.
     one(
       `SELECT SUM(id_rol = 3) AS alumnos, SUM(id_rol = 2) AS entrenadores, SUM(id_rol = 1) AS administradores,
               SUM(estado = 'activo') AS activos, SUM(estado = 'bloqueado') AS bloqueados,
               SUM(created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)) AS nuevos_mes
          FROM users`
     ),
+
+    // Obtiene estadísticas de los entrenamientos:
+    // compara los entrenamientos de esta semana con los de la semana anterior,
+    // calcula la duración promedio del último mes y cuenta el total de registros.
     one(
       `SELECT SUM(fecha >= DATE_SUB(CURDATE(), INTERVAL 7 DAY)) AS esta_semana,
               SUM(fecha >= DATE_SUB(CURDATE(), INTERVAL 14 DAY) AND fecha < DATE_SUB(CURDATE(), INTERVAL 7 DAY)) AS semana_anterior,
@@ -203,11 +227,16 @@ exports.stats = async (req, res) => {
               COUNT(*) AS total
          FROM progress`
     ),
+
+    // Cuenta las asistencias registradas por día durante los últimos 14 días.
     query(
       `SELECT DATE(fecha_hora) AS dia, COUNT(*) AS cantidad FROM attendance
         WHERE fecha_hora >= DATE_SUB(CURDATE(), INTERVAL 13 DAY)
         GROUP BY DATE(fecha_hora) ORDER BY dia`
     ),
+
+    // Busca las 5 rutinas más completadas durante los últimos 30 días.
+    // Relaciona las rutinas con las asignaciones y los registros de progreso.
     query(
       `SELECT r.nombre_rutina, COUNT(p.id_progreso) AS completadas
          FROM routines r JOIN assignments a ON a.id_rutina = r.id_rutina
@@ -215,16 +244,29 @@ exports.stats = async (req, res) => {
         WHERE p.fecha >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
         GROUP BY r.id_rutina ORDER BY completadas DESC LIMIT 5`
     ),
+
+    // Agrupa los equipos según su estado y calcula cuántas unidades hay.
     query('SELECT estado, COUNT(*) AS cantidad, SUM(cantidad_total) AS unidades FROM equipment GROUP BY estado'),
+
+    // Cuenta los préstamos pendientes, los aprobados y los que están atrasados.
+    // Un préstamo se considera atrasado cuando ya pasó la fecha prevista de devolución.
     one(`SELECT SUM(estado = 'pendiente') AS pendientes, SUM(estado = 'aprobado') AS activos,
                 SUM(estado = 'aprobado' AND fecha_devolucion_prevista < CURDATE()) AS atrasados FROM equipment_loans`),
+
+    // Busca las membresías de los usuarios activos que vencen dentro de los próximos 7 días.
+    // También calcula cuántos días faltan para cada vencimiento.
     query(
       `SELECT u.id_usuario, u.nombre, u.apellido, m.fecha_vencimiento, DATEDIFF(m.fecha_vencimiento, CURDATE()) AS dias
          FROM users u JOIN memberships m ON m.id_membresia = (SELECT MAX(id_membresia) FROM memberships WHERE id_usuario = u.id_usuario)
         WHERE u.estado = 'activo' AND m.fecha_vencimiento BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 7 DAY)
         ORDER BY m.fecha_vencimiento`
     ),
+
+    // Cuenta los mensajes que todavía no fueron leídos dentro de los hilos del gimnasio.
     one('SELECT COUNT(*) AS sin_responder FROM messages m WHERE m.id_hilo_gimnasio IS NOT NULL AND m.id_emisor = m.id_hilo_gimnasio AND m.leido = FALSE'),
+
+    // Busca los entrenadores y cuenta cuántas sesiones tienen registradas
+    // durante los últimos 30 días. Después los ordena de mayor a menor cantidad.
     query(
       `SELECT CONCAT(e.nombre, ' ', e.apellido) AS entrenador, COUNT(p.id_progreso) AS sesiones
          FROM users e LEFT JOIN assignments a ON a.id_entrenador = e.id_usuario
@@ -232,8 +274,7 @@ exports.stats = async (req, res) => {
         WHERE e.id_rol = 2 GROUP BY e.id_usuario ORDER BY sesiones DESC`
     ),
   ]);
+
+  // Devuelve todas las estadísticas reunidas para que el panel de administración pueda mostrarlas.
   return ok(res, { usuarios, entrenamientos: semana, asistencias, rutinasTop, equipos, prestamos, vencimientos, mensajes, entrenadores });
 };
-
-// POST /api/admin/run-jobs -> ejecuta manualmente los avisos y bloqueos automáticos
-exports.runJobs = async (req, res) => ok(res, await runAll());
